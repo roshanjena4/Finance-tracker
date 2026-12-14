@@ -104,6 +104,18 @@ export class LedgerRepository {
     return result.lastInsertId;
   }
 
+  async setActive(id: LedgerAccountId, active: boolean, now: string): Promise<void> {
+    await this.db.run('UPDATE ledger_accounts SET is_active = ?, updated_at = ? WHERE id = ?', [
+      active ? 1 : 0,
+      now,
+      id,
+    ]);
+  }
+
+  async rename(id: LedgerAccountId, name: string, now: string): Promise<void> {
+    await this.db.run('UPDATE ledger_accounts SET name = ?, updated_at = ? WHERE id = ?', [name, now, id]);
+  }
+
   async getAccount(id: LedgerAccountId): Promise<LedgerAccount | null> {
     const [row] = await this.db.query(`SELECT ${ACCOUNT_COLUMNS} FROM ledger_accounts WHERE id = ?`, [id]);
     return row ? toAccount(row) : null;

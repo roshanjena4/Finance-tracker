@@ -1,6 +1,224 @@
-import { ReceiptText } from 'lucide-react';
-import { NotBuiltYet } from '@/components/common/NotBuiltYet';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Button } from '@/components/common/Button';
+import { Chip } from '@/components/common/Chip';
+import { BottomSheet } from '@/components/common/Overlay';
+import { PickerField } from '@/components/forms/PickerField';
+import { TextField } from '@/components/forms/TextField';
+import { AddFab } from '@/components/layout/AddFab';
+import { TYPE_LABEL } from '@/components/finance/labels';
+import { formatDate } from '@/utils/dates';
+import { filterFromParams } from './filters';
+import { TransactionList } from './TransactionList';
+import { useReferenceData } from './use-reference-data';
+
+const TYPE_OPTIONS = (['expense', 'income', 'transfer', 'refund', 'shared_expense'] as const).map((t) => ({
+  value: t,
+  label: TYPE_LABEL[t],
+}));
 
 export function TransactionsScreen() {
-  return <NotBuiltYet icon={<ReceiptText />} what="Transactions" phase="Phase 4" />;
+  const [params, setParams] = useSearchParams();
+  const filter = filterFromParams(params);
+  const [query, setQuery] = useState(params.get('q') ?? '');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const reference = useReferenceData();
+
+  // Debounced search into the URL.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (query.trim()) next.set('q', query.trim());
+          else next.delete('q');
+          return next;
+        },
+        { replace: true },
+      );
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query, setParams]);
+
+  const setParam = (key: string, value: string | null) => {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+      return next;
+    });
+  };
+
+  const data = reference.status === 'ready' ? reference.data : null;
+  const applied: { key: string; label: string }[] = [];
+  if (filter.type) applied.push({ key: 'type', label: TYPE_LABEL[filter.type] });
+  if (filter.accountId !== undefined)
+    applied.push({
+      key: 'account',
+      label: data?.accounts.find((a) => a.id === filter.accountId)?.name ?? 'Account',
+    });
+  if (filter.categoryId !== undefined) {
+    const all = data?.categories.flatMap((c) => [c, ...c.children]) ?? [];
+    applied.push({ key: 'category', label: all.find((c) => c.id === filter.categoryId)?.name ?? 'Category' });
+  }
+  if (filter.paymentMethodId !== undefined)
+    applied.push({
+      key: 'method',
+      label: data?.methods.find((m) => m.id === filter.paymentMethodId)?.name ?? 'Payment method',
+    });
+  if (filter.from) applied.push({ key: 'from', label: `From ${formatDate(filter.from)}` });
+  if (filter.to) applied.push({ key: 'to', label: `Until ${formatDate(filter.to)}` });
+
+  const filtered = applied.length > 0 || Boolean(filter.search);
+
+  return (
+    <div className="grid gap-3 pb-20">
+      <div className="flex min-h-[var(--control-h)] items-center gap-2 rounded-inner bg-paper-2 px-3 shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]">
+        <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search transactions"
+          placeholder="Search description, merchant, notes"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+          }}
+          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className="grid size-9 place-items-center rounded-pill text-muted hover:bg-paper-3"
+            onClick={() => {
+              setQuery('');
+            }}
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Chip
+          onClick={() => {
+            setSheetOpen(true);
+          }}
+        >
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+          Filters
+        </Chip>
+        {applied.map((a) => (
+          <Chip
+            key={a.key}
+            onRemove={() => {
+              setParam(a.key, null);
+            }}
+          >
+            {a.label}
+          </Chip>
+        ))}
+      </div>
+
+      <TransactionList
+        filter={filter}
+        emptyTitle={filtered ? 'Nothing matches' : 'No transactions yet'}
+        emptyText={
+          filtered
+            ? 'Try another search, or clear a filter.'
+            : 'Use Add to record income, a spend or a transfer.'
+        }
+      />
+
+      <BottomSheet
+        open={sheetOpen}
+        title="Filter transactions"
+        onClose={() => {
+          setSheetOpen(false);
+        }}
+      >
+        {data ? (
+          <div className="grid gap-1">
+            <PickerField
+              label="Type"
+              options={TYPE_OPTIONS}
+              value={filter.type ?? null}
+              onChange={(v) => {
+                setParam('type', v);
+              }}
+              searchable={false}
+            />
+            <PickerField
+              label="Account"
+              options={data.accounts.map((a) => ({ value: a.id, label: a.name }))}
+              value={filter.accountId ?? null}
+              onChange={(v) => {
+                setParam('account', String(v));
+              }}
+            />
+            <PickerField
+              label="Category"
+              help="A main category includes its subcategories."
+              options={data.categories.flatMap((c) => [
+                { value: c.id, label: c.name },
+                ...c.children.map((ch) => ({ value: ch.id, label: ch.name, indent: true })),
+              ])}
+              value={filter.categoryId ?? null}
+              onChange={(v) => {
+                setParam('category', String(v));
+              }}
+            />
+            <PickerField
+              label="Payment method"
+              options={data.methods.map((m) => ({ value: m.id, label: m.name }))}
+              value={filter.paymentMethodId ?? null}
+              onChange={(v) => {
+                setParam('method', String(v));
+              }}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <TextField
+                label="From"
+                type="date"
+                value={filter.from ?? ''}
+                onChange={(e) => {
+                  setParam('from', e.target.value || null);
+                }}
+              />
+              <TextField
+                label="Until"
+                type="date"
+                value={filter.to ?? ''}
+                onChange={(e) => {
+                  setParam('to', e.target.value || null);
+                }}
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={() => {
+                  setParams(params.get('q') ? { q: params.get('q') ?? '' } : {});
+                }}
+              >
+                Clear all
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  setSheetOpen(false);
+                }}
+              >
+                Show results
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </BottomSheet>
+      <AddFab />
+    </div>
+  );
 }

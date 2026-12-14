@@ -105,6 +105,11 @@ export class SecurityService {
     return this.platform.kind === 'development';
   }
 
+  /** Private file storage (encrypted attachments). */
+  get files(): Platform['files'] {
+    return this.platform.files;
+  }
+
   /** The open database, available only while unlocked. */
   get database(): SqlDriver {
     if (!this.driver || !this.unlocked) throw new SecurityError('The app is locked.');

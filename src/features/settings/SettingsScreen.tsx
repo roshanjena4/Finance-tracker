@@ -1,4 +1,4 @@
-import { ChevronRight, Info, Palette, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CreditCard, Info, Palette, ShieldCheck, Tags, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 interface SettingsLink {
@@ -10,6 +10,13 @@ interface SettingsLink {
 
 /** Only sections that exist are listed; the rest are added with their phases. */
 const LINKS: readonly SettingsLink[] = [
+  { to: '/settings/categories', label: 'Categories', detail: 'Names, icons, colours and order', icon: Tags },
+  {
+    to: '/settings/payment-methods',
+    label: 'Payment methods',
+    detail: 'UPI apps, cards and linked accounts',
+    icon: CreditCard,
+  },
   {
     to: '/settings/security',
     label: 'Security',

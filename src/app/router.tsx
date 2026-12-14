@@ -1,7 +1,13 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import type { RouteMeta } from '@/constants/navigation';
+import { AccountDetailScreen } from '@/features/accounts/AccountDetailScreen';
+import { AccountFormScreen } from '@/features/accounts/AccountFormScreen';
 import { AccountsScreen } from '@/features/accounts/AccountsScreen';
+import { CategoriesScreen } from '@/features/settings/CategoriesScreen';
+import { PaymentMethodsScreen } from '@/features/settings/PaymentMethodsScreen';
+import { TransactionDetailScreen } from '@/features/transactions/TransactionDetailScreen';
+import { TransactionFormScreen } from '@/features/transactions/TransactionFormScreen';
 import { HomeScreen } from '@/features/dashboard/HomeScreen';
 import { InvestmentsScreen } from '@/features/investments/InvestmentsScreen';
 import { NotFoundScreen } from '@/features/NotFoundScreen';
@@ -21,11 +27,27 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <HomeScreen />, handle: meta('Home') },
       { path: 'transactions', element: <TransactionsScreen />, handle: meta('Transactions') },
+      { path: 'transactions/new', element: <TransactionFormScreen />, handle: meta('New transaction', true) },
+      { path: 'transactions/:id', element: <TransactionDetailScreen />, handle: meta('Transaction', true) },
+      {
+        path: 'transactions/:id/edit',
+        element: <TransactionFormScreen />,
+        handle: meta('Edit transaction', true),
+      },
       { path: 'accounts', element: <AccountsScreen />, handle: meta('Accounts') },
+      { path: 'accounts/new', element: <AccountFormScreen />, handle: meta('New account', true) },
+      { path: 'accounts/:id', element: <AccountDetailScreen />, handle: meta('Account', true) },
+      { path: 'accounts/:id/edit', element: <AccountFormScreen />, handle: meta('Edit account', true) },
       { path: 'investments', element: <InvestmentsScreen />, handle: meta('Investments') },
       { path: 'reports', element: <ReportsScreen />, handle: meta('Reports') },
       { path: 'settings', element: <SettingsScreen />, handle: meta('Settings', true) },
       { path: 'settings/appearance', element: <AppearanceScreen />, handle: meta('Appearance', true) },
+      { path: 'settings/categories', element: <CategoriesScreen />, handle: meta('Categories', true) },
+      {
+        path: 'settings/payment-methods',
+        element: <PaymentMethodsScreen />,
+        handle: meta('Payment methods', true),
+      },
       { path: 'settings/security', element: <SecurityScreen />, handle: meta('Security', true) },
       {
         path: 'settings/security/change-pin',

@@ -2,7 +2,7 @@
 
 An offline personal finance app for Android. All data stays on the phone in encrypted storage; there is no server, no cloud sync and no bank connection.
 
-Status: **Phase 3 (accounting foundation) complete.** The double-entry ledger, posting rules, reversals, edits and balances are built and tested; Phase 2's encryption awaits on-device verification. Financial screens are not built yet: each tab says so plainly.
+Status: **Phase 4 (accounts and transactions) complete.** Bank and cash accounts, income, expenses, transfers, refunds, shared expenses, receipts, categories and payment methods work, on the encrypted ledger. Credit cards, investments, budgets and the dashboard come in later phases; their tabs say so. Phase 2's encryption still awaits on-device verification.
 
 In a browser (`npm run dev`) the app uses an unencrypted in-memory database for development and says so on every screen; nothing is saved.
 

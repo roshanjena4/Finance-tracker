@@ -108,6 +108,7 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | --- | --- | --- | --- |
 | 1 | security-foundation | 2 | Implemented, tested (sql.js); on-device SQLCipher not yet verified |
 | 2 | ledger | 3 | Implemented, tested (sql.js) |
+| 3 | accounts-transactions | 4 | Implemented, tested (sql.js) |
 
 Migration rules, as implemented:
 - Every migration runs in a transaction together with its `schema_migrations` row, so a failed upgrade leaves the previous version intact (tested).
@@ -264,6 +265,132 @@ Relationships:
 - journal_entries 1 — n journal_lines.
 - journal_entries 1 — 0..1 reversal (via reverses_entry_id).
 - journal_entries 1 — 0..1 replacement (via replaces_entry_id).
+
+## accounts
+
+The person's bank and cash accounts. Each owns one asset ledger account. Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| ledger_account_id | INTEGER | NOT NULL | UNIQUE; FK → ledger_accounts ON DELETE RESTRICT |
+| kind | TEXT | NOT NULL | bank or cash |
+| name | TEXT | NOT NULL | 1–60 characters; unique case-insensitively (`ux_accounts_name`) |
+| bank_name | TEXT | NULL | 1–60 characters; required for bank accounts (service) |
+| account_type | TEXT | NOT NULL | bank: savings, current, salary, other; cash: cash (CHECK) |
+| identifier | TEXT | NULL | account number or reference, ≤ 40; shown masked |
+| opening_balance_paise | INTEGER | NOT NULL | signed integer paise |
+| opening_date | TEXT | NOT NULL | YYYY-MM-DD |
+| opening_entry_id | INTEGER | NULL | UNIQUE; FK → journal_entries; NULL exactly when the opening balance is 0 (CHECK) |
+| notes | TEXT | NULL | ≤ 500 |
+| is_active | INTEGER | NOT NULL | 1 active, 0 archived (archived accounts take no new transactions) |
+| sort_order, created_at, updated_at | | NOT NULL | |
+
+The balance is never stored: it comes from the ledger.
+
+## categories
+
+Status: **Implemented, tested.** Seeded with the eight defaults from MASTER_REQUIREMENTS §8; nothing in code depends on their names.
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| parent_id | INTEGER | NULL | FK → categories ON DELETE RESTRICT; one level only, same kind (triggers) |
+| kind | TEXT | NOT NULL | income or expense |
+| name | TEXT | NOT NULL | 1–40; unique per parent and kind, case-insensitive (`ux_categories_name`) |
+| icon | TEXT | NOT NULL | a name from the curated Lucide set (validated by the service) |
+| color | TEXT | NOT NULL | cat-1 … cat-10 (CHECK) |
+| sort_order | INTEGER | NOT NULL | |
+| is_enabled | INTEGER | NOT NULL | turning a category off hides it from new transactions only |
+| created_at, updated_at | TEXT | NOT NULL | |
+
+Triggers:
+- `trg_categories_parent_valid_insert` and `trg_categories_parent_valid_update`: a subcategory's parent must be a top-level category of the same kind.
+- A category that has subcategories cannot itself become a subcategory.
+- A category's kind cannot change while subcategories or transactions use it.
+
+Deleting a category that has transactions is refused unless they are reassigned first. Reassigning changes only `transactions.category_id`, never the ledger.
+
+## payment_methods
+
+Status: **Implemented, tested.** Seeded with Cash, Google Pay, PhonePe, Paytm, BHIM, Other UPI, Debit card, Bank transfer and Other.
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| name | TEXT | NOT NULL | 1–40; unique case-insensitively |
+| kind | TEXT | NOT NULL | cash, upi, debit_card, bank_transfer, other |
+| default_account_id | INTEGER | NULL | FK → accounts ON DELETE SET NULL; the linked bank account for a UPI app |
+| is_enabled, sort_order, created_at, updated_at | | NOT NULL | |
+
+A payment method never has a balance. Which methods fit which accounts: cash with cash accounts; UPI, debit card and bank transfer with bank accounts; Other with either. This is enforced by the service.
+
+## people
+
+People who share expenses. Each has a receivable ledger account. Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| name | TEXT | NOT NULL | 1–60; unique case-insensitively |
+| receivable_ledger_account_id | INTEGER | NOT NULL | UNIQUE; FK → ledger_accounts |
+| created_at, updated_at | TEXT | NOT NULL | |
+
+## transactions
+
+The record a person sees. It owns exactly one current journal entry. Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| type | TEXT | NOT NULL | income, expense, transfer, refund, shared_expense |
+| status | TEXT | NOT NULL | active or deleted |
+| journal_entry_id | INTEGER | NOT NULL | UNIQUE; FK → journal_entries. On edit, it points to the corrected entry |
+| transaction_date | TEXT | NOT NULL | YYYY-MM-DD |
+| amount_paise | INTEGER | NOT NULL | > 0 (the full bill for a shared expense) |
+| account_id | INTEGER | NOT NULL | FK → accounts; the from, into or paid-from account |
+| to_account_id | INTEGER | NULL | FK → accounts; set if and only if the type is transfer; differs from account_id |
+| category_id | INTEGER | NULL | FK → categories ON DELETE RESTRICT; NULL if and only if the type is transfer. Refunds take the original's category |
+| payment_method_id | INTEGER | NOT NULL | FK → payment_methods |
+| refund_of_transaction_id | INTEGER | NULL | FK → transactions; set if and only if the type is refund |
+| description, merchant, notes | TEXT | NULL | ≤ 200 / 100 / 1000 |
+| created_at, updated_at | TEXT | NOT NULL | |
+
+Indexes:
+- `(status, transaction_date DESC, id DESC)` for the list;
+- account, to_account (partial), category, payment method;
+- refund_of (partial).
+
+## transaction_participants
+
+Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK | NOT NULL | |
+| transaction_id | INTEGER | NOT NULL | FK → transactions ON DELETE CASCADE |
+| person_id | INTEGER | NOT NULL | FK → people ON DELETE RESTRICT; UNIQUE (transaction_id, person_id) |
+| share_paise | INTEGER | NOT NULL | > 0; what the person owes |
+
+## transaction_attachments
+
+Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| transaction_id | INTEGER | NOT NULL | FK → transactions ON DELETE CASCADE |
+| attachment_id | TEXT | NOT NULL | UNIQUE; FK → attachments ON DELETE RESTRICT |
+| created_at | TEXT | NOT NULL | PK (transaction_id, attachment_id) |
+
+Relationships added in Phase 4:
+- accounts 1–1 ledger_accounts
+- people 1–1 ledger_accounts (receivable)
+- categories 1–n categories (one level)
+- transactions n–1 accounts, categories, payment_methods
+- transactions 1–1 journal_entries (current)
+- transactions 1–n transaction_participants n–1 people
+- transactions 1–n transaction_attachments 1–1 attachments
+- refunds n–1 transactions
 
 ## Planned tables
 

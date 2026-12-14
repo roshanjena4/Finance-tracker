@@ -31,6 +31,13 @@ export class AccountingError extends Error {
   }
 }
 
+export interface NewLedgerAccount {
+  code: string;
+  name: string;
+  type: AccountType;
+  subtype: AccountSubtype;
+}
+
 /** The system accounts created by migration 2. */
 export const SYSTEM_ACCOUNTS = {
   openingBalances: 'equity:opening-balances',
@@ -54,24 +61,22 @@ export class AccountingService {
     return new Date(this.now()).toISOString();
   }
 
-  async createAccount(input: {
-    code: string;
-    name: string;
-    type: AccountType;
-    subtype: AccountSubtype;
-  }): Promise<LedgerAccountId> {
+  async createAccount(input: NewLedgerAccount): Promise<LedgerAccountId> {
+    return this.db.transaction((tx) => this.createAccountIn(tx, input));
+  }
+
+  /** Creates a ledger account inside a transaction the caller already holds. */
+  async createAccountIn(tx: SqlExecutor, input: NewLedgerAccount): Promise<LedgerAccountId> {
     if (!SUBTYPES_BY_TYPE[input.type].includes(input.subtype)) {
       throw new AccountingError('That kind of account does not fit its type.', 'invalid-account');
     }
     const now = this.iso();
-    return this.db.transaction(async (tx) => {
-      const id = await new LedgerRepository(tx).createAccount({ ...input, now });
-      await new AuditLogRepository(tx).append('ledger.account_created', now, {
-        type: 'ledger_account',
-        id: String(id),
-      });
-      return id;
+    const id = await new LedgerRepository(tx).createAccount({ ...input, now });
+    await new AuditLogRepository(tx).append('ledger.account_created', now, {
+      type: 'ledger_account',
+      id: String(id),
     });
+    return id;
   }
 
   async accountByCode(code: string): Promise<LedgerAccount> {
@@ -125,6 +130,33 @@ export class AccountingService {
       if (!account) throw new AccountingError('A ledger account in this entry does not exist.', 'not-found');
       if (!account.isActive) throw new AccountingError(`${account.name} is inactive.`, 'inactive-account');
     }
+  }
+
+  /** Posts inside a transaction the caller already holds (for services that save more alongside). */
+  async postIn(tx: SqlExecutor, draft: JournalDraft): Promise<number> {
+    assertPostable(draft);
+    return this.postWithin(tx, draft, {});
+  }
+
+  /** Reverses inside a transaction the caller already holds. */
+  async reverseIn(tx: SqlExecutor, entryId: number, description?: string): Promise<number> {
+    return this.reverseWithin(tx, entryId, description);
+  }
+
+  /** Replaces inside a transaction the caller already holds. Returns the corrected entry's id. */
+  async replaceIn(tx: SqlExecutor, entryId: number, corrected: JournalDraft): Promise<number> {
+    assertPostable(corrected);
+    await this.reverseWithin(tx, entryId, 'Replaced by a corrected entry');
+    const newId = await this.postWithin(tx, corrected, { replacesEntryId: entryId });
+    await new AuditLogRepository(tx).append(
+      'ledger.entry_replaced',
+      this.iso(),
+      { type: 'journal_entry', id: String(entryId) },
+      {
+        replacement: newId,
+      },
+    );
+    return newId;
   }
 
   private async postWithin(

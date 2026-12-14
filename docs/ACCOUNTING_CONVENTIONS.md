@@ -64,6 +64,16 @@ Builders live in `src/domain/accounting/posting-rules.ts`. Amounts passed in are
 
 Categories and subcategories are reporting labels on a transaction (Phase 4). They are **not** ledger accounts and never replace these entries (MASTER_REQUIREMENTS §17). UPI apps are payment methods; a UPI payment debits or credits the linked bank account, never a separate balance.
 
+## 4a. From transactions to the ledger (Phase 4)
+
+`TransactionService` turns each transaction into a journal entry with the rules above, and saves both in one database transaction.
+
+- Income and expenses use the system ledger accounts `income:general` and `expense:general`. The **category is on the transaction record**, so reports group by it, and a category can be reassigned without touching the ledger.
+- Each bank or cash account has its own asset ledger account. A shared expense creates (or reuses) a receivable ledger account per person.
+- A **refund** must point at an active expense. It cannot exceed the person's own share minus what is already refunded. An expense with active refunds cannot be deleted, and its amount cannot go below what has been refunded.
+- **Editing** a transaction replaces its journal entry and keeps the same transaction record. **Deleting** reverses the entry on its original date and marks the record `deleted`.
+- **Archived accounts and turned-off categories or payment methods** are refused for new transactions. Old transactions keep them.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.
@@ -81,7 +91,6 @@ All figures come from `AccountBalanceService`, which reads the ledger. No figure
 
 | Phase | Adds |
 | --- | --- |
-| 4 | User accounts, categories and payment methods mapped onto ledger accounts and labels; the transaction records that own journal entries |
 | 5 | Credit card statements and billing cycles, built on the card's ledger account |
 | 6 | Investments: cost basis, realised and unrealised gains, IPO blocked funds (never counted as holdings) |
 | 7 | Recurring and pending transactions (never posted until confirmed) |

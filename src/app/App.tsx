@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { RouterProvider } from 'react-router';
 import { DevelopmentBanner } from '@/components/common/DevelopmentBanner';
+import { SnackbarProvider } from '@/components/common/SnackbarProvider';
+import { FinanceProvider } from './data/FinanceProvider';
 import { SecurityGate } from '@/features/security/SecurityGate';
 import type { SecurityService, SecurityStatus } from '@/services/security-service';
 import type { AppStore } from '@/store/store';
@@ -24,7 +26,11 @@ export function App({
       <SecurityProvider service={security} initialStatus={initialStatus}>
         {security.isDevelopmentPlatform ? <DevelopmentBanner /> : null}
         <SecurityGate>
-          <RouterProvider router={router} />
+          <FinanceProvider>
+            <SnackbarProvider>
+              <RouterProvider router={router} />
+            </SnackbarProvider>
+          </FinanceProvider>
         </SecurityGate>
         <AppLifecycle />
       </SecurityProvider>

@@ -126,6 +126,8 @@
   --edge-lit: inset 0 1px 0 oklch(100% 0 0 / 0.3);
   --shadow-fab: 0 6px 16px -6px oklch(20% 0.03 274 / 0.35);
   --color-on-ink-hover: oklch(100% 0 0 / 0.08);
+  /* Action text on the inverted snackbar (ink background). */
+  --color-snackbar-action: oklch(77% 0.1 274);
 
   /* Category palette: the only colours a user can give a category (equal L and C, 10 hues) */
   --cat-1: oklch(52% 0.11 28);
@@ -174,6 +176,7 @@
   --glass-hi: inset 0 1px 0 oklch(100% 0 0 / 0.1);
   --shadow-fab: none;
   --color-on-ink-hover: oklch(20% 0.03 274 / 0.08);
+  --color-snackbar-action: oklch(44% 0.13 274);
   --cat-1: oklch(76% 0.09 28);
   --cat-2: oklch(76% 0.09 62);
   --cat-3: oklch(76% 0.09 95);
@@ -218,6 +221,7 @@
     --glass-hi: inset 0 1px 0 oklch(100% 0 0 / 0.1);
     --shadow-fab: none;
     --color-on-ink-hover: oklch(20% 0.03 274 / 0.08);
+    --color-snackbar-action: oklch(44% 0.13 274);
     --cat-1: oklch(76% 0.09 28);
     --cat-2: oklch(76% 0.09 62);
     --cat-3: oklch(76% 0.09 95);

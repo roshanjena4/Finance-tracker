@@ -1,0 +1,788 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ChevronDown, Paperclip, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { pushBackHandler } from '@/app/back-stack';
+import { useFinance } from '@/app/data/finance-context';
+import { useLoad } from '@/app/data/use-load';
+import { Banner } from '@/components/common/Banner';
+import { Button } from '@/components/common/Button';
+import { ErrorState } from '@/components/common/ErrorState';
+import { IconButton } from '@/components/common/IconButton';
+import { ConfirmDialog } from '@/components/common/Overlay';
+import { SkeletonRows } from '@/components/common/SkeletonRows';
+import { useSnackbar } from '@/components/common/snackbar-context';
+import { Switch } from '@/components/common/Switch';
+import { Tabs } from '@/components/common/Tabs';
+import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
+import { CurrencyField } from '@/components/forms/CurrencyField';
+import { regroupRupees } from '@/components/forms/currency-input';
+import { PickerField, type PickerOption } from '@/components/forms/PickerField';
+import { TextAreaField } from '@/components/forms/TextAreaField';
+import { TextField } from '@/components/forms/TextField';
+import { formatINR, groupIndian, parseRupeesToPaise } from '@/domain/money/money';
+import { methodFitsAccount, type TransactionInput } from '@/domain/transactions/types';
+import type { TransactionRecord } from '@/services/transaction-service';
+import {
+  ATTACHMENT_MIME_TYPES,
+  MAX_ATTACHMENT_BYTES,
+  isAttachmentMimeType,
+} from '@/services/attachment-service';
+import type { TransactionDetail } from '@/services/transaction-service';
+import { cn } from '@/utils/cn';
+import { todayLocal } from '@/utils/dates';
+import { transactionFormSchema, type FormType, type TransactionFormValues } from './transaction-form-schema';
+import { useReferenceData } from './use-reference-data';
+
+function paiseToText(paise: number): string {
+  return `${groupIndian(String(Math.trunc(paise / 100)))}.${String(paise % 100).padStart(2, '0')}`;
+}
+
+function valuesFrom(detail: TransactionDetail): TransactionFormValues {
+  const t = detail.transaction;
+  const type: FormType = t.type === 'shared_expense' ? 'expense' : t.type;
+  return {
+    type,
+    amount: paiseToText(t.amount),
+    date: t.date,
+    accountId: t.accountId,
+    toAccountId: t.toAccountId,
+    categoryId: t.categoryId,
+    paymentMethodId: t.paymentMethodId,
+    description: t.description ?? '',
+    merchant: t.merchant ?? '',
+    notes: t.notes ?? '',
+    shared: t.type === 'shared_expense',
+    shares: detail.participants.map((p) => ({ personName: p.name, amount: paiseToText(p.amount) })),
+  };
+}
+
+function blankValues(type: FormType): TransactionFormValues {
+  return {
+    type,
+    amount: '',
+    date: todayLocal(),
+    accountId: null,
+    toAccountId: null,
+    categoryId: null,
+    paymentMethodId: null,
+    description: '',
+    merchant: '',
+    notes: '',
+    shared: false,
+    shares: [],
+  };
+}
+
+function toInput(v: TransactionFormValues, refundOf: TransactionRecord | null): TransactionInput {
+  const amount = parseRupeesToPaise(v.amount);
+  if (!amount.ok || v.accountId === null || v.paymentMethodId === null)
+    throw new Error('The form is not complete.');
+  const base = {
+    date: v.date,
+    amount: amount.paise,
+    accountId: v.accountId,
+    paymentMethodId: v.paymentMethodId,
+    description: v.description,
+    merchant: v.merchant,
+    notes: v.notes,
+  };
+  if (v.type === 'refund') {
+    if (!refundOf) throw new Error('Missing the expense being refunded.');
+    return { ...base, type: 'refund', refundOfId: refundOf.id };
+  }
+  if (v.type === 'transfer') {
+    if (v.toAccountId === null) throw new Error('Missing destination.');
+    return { ...base, type: 'transfer', toAccountId: v.toAccountId };
+  }
+  if (v.categoryId === null) throw new Error('Missing category.');
+  if (v.type === 'expense' && v.shared) {
+    return {
+      ...base,
+      type: 'shared_expense',
+      categoryId: v.categoryId,
+      shares: v.shares.map((s) => {
+        const p = parseRupeesToPaise(s.amount);
+        return { personName: s.personName.trim(), amount: p.ok ? p.paise : 0 };
+      }),
+    };
+  }
+  return { ...base, type: v.type, categoryId: v.categoryId };
+}
+
+function isFormType(value: string | null): value is FormType {
+  return value === 'expense' || value === 'income' || value === 'transfer';
+}
+
+/** New, edit and refund (UI_DESIGN_GUIDELINES §20). */
+export function TransactionFormScreen() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const editId = id ? Number(id) : null;
+  const typeParam = params.get('type');
+  const refundParam = params.get('refundOf');
+  const reference = useReferenceData();
+  const existing = useLoad(async (s) => (editId !== null ? s.transactions.get(editId) : null), [editId]);
+
+  if (reference.status === 'error' || existing.status === 'error') {
+    return (
+      <ErrorState
+        title="This form could not open"
+        message="Your data is safe. Try again."
+        onRetry={reference.retry}
+      />
+    );
+  }
+  if (reference.status === 'loading' || existing.status === 'loading') {
+    return <SkeletonRows count={4} label="Loading the form" />;
+  }
+  if (editId !== null && !existing.data) {
+    return <ErrorState title="This transaction no longer exists" message="It may have been deleted." />;
+  }
+  // A refund (new or being edited) also needs the expense it belongs to.
+  const originalId = existing.data
+    ? existing.data.transaction.refundOfId
+    : refundParam
+      ? Number(refundParam)
+      : null;
+  return (
+    <WithOriginal originalId={originalId}>
+      {(original) => (
+        <TransactionForm
+          reference={reference.data}
+          existing={existing.data}
+          refundOfDetail={original}
+          initialType={isFormType(typeParam) ? typeParam : 'expense'}
+        />
+      )}
+    </WithOriginal>
+  );
+}
+
+function WithOriginal({
+  originalId,
+  children,
+}: {
+  originalId: number | null;
+  children: (original: TransactionDetail | null) => ReactNode;
+}) {
+  const original = useLoad(
+    async (s) => (originalId !== null ? s.transactions.get(originalId) : null),
+    [originalId],
+  );
+  if (original.status === 'error')
+    return (
+      <ErrorState
+        title="This form could not open"
+        message="Your data is safe. Try again."
+        onRetry={original.retry}
+      />
+    );
+  if (original.status === 'loading') return <SkeletonRows count={4} label="Loading the form" />;
+  if (originalId !== null && !original.data)
+    return (
+      <ErrorState title="The expense for this refund no longer exists" message="It may have been deleted." />
+    );
+  return <>{children(original.data)}</>;
+}
+
+type Reference = Extract<ReturnType<typeof useReferenceData>, { status: 'ready' }>['data'];
+
+function TransactionForm({
+  reference,
+  existing,
+  refundOfDetail,
+  initialType,
+}: {
+  reference: Reference;
+  existing: TransactionDetail | null;
+  refundOfDetail: TransactionDetail | null;
+  initialType: FormType;
+}) {
+  const refundOf: TransactionRecord | null = refundOfDetail?.transaction ?? null;
+  const { services, changed } = useFinance();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const showSnackbar = useSnackbar();
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(
+    Boolean(existing?.transaction.notes ?? existing?.transaction.merchant),
+  );
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const moreId = useId();
+
+  const editingRefund = existing?.transaction.type === 'refund';
+  const refundMode = refundOf !== null;
+
+  const defaults = useMemo<TransactionFormValues>(() => {
+    if (existing) return valuesFrom(existing);
+    if (refundOf) {
+      return {
+        ...blankValues('refund'),
+        accountId: refundOf.accountId,
+        paymentMethodId: refundOf.paymentMethodId,
+        description:
+          `Refund: ${refundOf.merchant ?? refundOf.description ?? refundOf.categoryName ?? ''}`.trim(),
+      };
+    }
+    const allowed: FormType[] = ['expense', 'income', 'transfer'];
+    return blankValues(allowed.includes(initialType) ? initialType : 'expense');
+  }, [existing, refundOf, initialType]);
+
+  const form = useForm<TransactionFormValues>({
+    resolver: zodResolver(transactionFormSchema),
+    defaultValues: defaults,
+    mode: 'onTouched',
+  });
+  const { control, handleSubmit, setValue, getValues, setFocus, formState } = form;
+  const shares = useFieldArray({ control, name: 'shares' });
+  const type = useWatch({ control, name: 'type' });
+  const shared = useWatch({ control, name: 'shared' });
+  const accountId = useWatch({ control, name: 'accountId' });
+  const paymentMethodId = useWatch({ control, name: 'paymentMethodId' });
+
+  // Android back asks before throwing away changes.
+  useEffect(() => {
+    if (!formState.isDirty || formState.isSubmitting) return;
+    return pushBackHandler(() => {
+      setConfirmDiscard(true);
+    });
+  }, [formState.isDirty, formState.isSubmitting]);
+
+  const activeAccounts = reference.accounts.filter(
+    (a) => a.isActive || a.id === accountId || a.id === existing?.transaction.toAccountId,
+  );
+  const accountById = new Map(reference.accounts.map((a) => [a.id, a]));
+  const methodById = new Map(reference.methods.map((m) => [m.id, m]));
+  const selectedAccount = accountId !== null ? accountById.get(accountId) : undefined;
+
+  const accountOptions: PickerOption<number>[] = activeAccounts.map((a) => ({
+    value: a.id,
+    label: a.name,
+    detail:
+      a.kind === 'bank'
+        ? `${a.bankName ?? ''}, balance ${formatINR(a.balance)}`
+        : `Cash, balance ${formatINR(a.balance)}`,
+  }));
+  const methodOptions: PickerOption<number>[] = reference.methods
+    .filter(
+      (m) =>
+        (m.isEnabled || m.id === existing?.transaction.paymentMethodId) &&
+        (!selectedAccount || methodFitsAccount(m.kind, selectedAccount.kind)),
+    )
+    .map((m) => ({
+      value: m.id,
+      label: m.name,
+      ...(m.defaultAccountId
+        ? { detail: `Linked to ${accountById.get(m.defaultAccountId)?.name ?? 'an account'}` }
+        : {}),
+    }));
+  const categoryKind = type === 'income' ? 'income' : 'expense';
+  const categoryOptions: PickerOption<number>[] = reference.categories
+    .filter((c) => c.kind === categoryKind)
+    .flatMap((c) => [c, ...c.children.map((child) => ({ ...child, indentParent: c.name }))])
+    .filter((c) => c.isEnabled || c.id === existing?.transaction.categoryId)
+    .map((c) => ({
+      value: c.id,
+      label: c.name,
+      indent: c.parentId !== null,
+      icon: <CategoryGlyph icon={c.icon} color={c.color} />,
+    }));
+
+  // Keep the payment method valid for the chosen account.
+  useEffect(() => {
+    if (!selectedAccount) return;
+    const method = paymentMethodId !== null ? methodById.get(paymentMethodId) : undefined;
+    if (method && methodFitsAccount(method.kind, selectedAccount.kind)) return;
+    const fallback = reference.methods.find(
+      (m) => m.isEnabled && methodFitsAccount(m.kind, selectedAccount.kind),
+    );
+    if (fallback) setValue('paymentMethodId', fallback.id, { shouldDirty: true });
+    // methodById is derived from reference.methods
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedAccount, paymentMethodId, reference.methods, setValue]);
+
+  const leave = () => {
+    // 'default' means this screen was opened directly, with nothing in the app to go back to.
+    if (location.key !== 'default') void navigate(-1);
+    else void navigate('/transactions', { replace: true });
+  };
+
+  const onSubmit = handleSubmit(
+    async (values) => {
+      setSaveError(null);
+      try {
+        const input = toInput(values, refundOf);
+        let savedId: number;
+        if (existing) {
+          await services.transactions.update(existing.transaction.id, input);
+          savedId = existing.transaction.id;
+        } else {
+          savedId = await services.transactions.create(input);
+        }
+        let attachFailed = 0;
+        for (const file of files) {
+          try {
+            await services.transactions.attach(savedId, new Uint8Array(await file.arrayBuffer()), file.type);
+          } catch {
+            attachFailed += 1;
+          }
+        }
+        changed();
+        showSnackbar({
+          text:
+            attachFailed > 0
+              ? `Saved. ${String(attachFailed)} attachment could not be added.`
+              : existing
+                ? 'Transaction updated'
+                : 'Transaction saved',
+          action: { label: 'View', onAction: () => void navigate(`/transactions/${String(savedId)}`) },
+        });
+        leave();
+      } catch (error) {
+        setSaveError(
+          error instanceof Error && error.name.endsWith('Error') && error.message
+            ? error.message
+            : 'The transaction could not be saved. Try again.',
+        );
+      }
+    },
+    (errors) => {
+      const first = (
+        ['amount', 'accountId', 'toAccountId', 'categoryId', 'paymentMethodId', 'date', 'shares'] as const
+      ).find((k) => k in errors);
+      if (first === 'amount' || first === 'date') setFocus(first);
+    },
+  );
+
+  const onPickMethod = (id: number) => {
+    setValue('paymentMethodId', id, { shouldDirty: true, shouldValidate: true });
+    const method = methodById.get(id);
+    if (method?.defaultAccountId && getValues('accountId') === null) {
+      setValue('accountId', method.defaultAccountId, { shouldDirty: true, shouldValidate: true });
+    }
+  };
+
+  const typeOptions = [
+    { value: 'expense' as const, label: 'Expense' },
+    { value: 'income' as const, label: 'Income' },
+    { value: 'transfer' as const, label: 'Transfer' },
+  ];
+  const refundable = refundOfDetail
+    ? refundOfDetail.transaction.amount -
+      refundOfDetail.participants.reduce((s, p) => s + p.amount, 0) -
+      refundOfDetail.refunded +
+      (existing?.transaction.type === 'refund' ? existing.transaction.amount : 0)
+    : null;
+
+  return (
+    <form noValidate onSubmit={(event) => void onSubmit(event)} className="grid gap-4 pb-28">
+      {refundMode ? (
+        <Banner tone="info">
+          Refund of{' '}
+          {refundOfDetail
+            ? (refundOfDetail.transaction.merchant ??
+              refundOfDetail.transaction.description ??
+              refundOfDetail.transaction.categoryName ??
+              'an expense')
+            : 'an expense'}
+          {refundable !== null ? `. Up to ${formatINR(refundable)} can be refunded.` : '.'}
+        </Banner>
+      ) : (
+        <Controller
+          control={control}
+          name="type"
+          render={({ field }) => (
+            <Tabs
+              label="Transaction type"
+              options={existing?.transaction.type === 'refund' ? [] : typeOptions}
+              value={field.value === 'refund' ? 'expense' : field.value}
+              onChange={(next) => {
+                field.onChange(next);
+                if (next !== 'expense') setValue('shared', false);
+                setValue('categoryId', null);
+              }}
+            />
+          )}
+        />
+      )}
+
+      {saveError ? (
+        <Banner tone="error" live>
+          {saveError}
+        </Banner>
+      ) : null}
+
+      <p className="text-sm text-muted">
+        Fields marked <span className="text-error">*</span> are required.
+      </p>
+
+      <Controller
+        control={control}
+        name="amount"
+        render={({ field, fieldState }) => (
+          <div className="grid gap-1 border-b-2 border-accent pb-2">
+            <label htmlFor="amount" className="text-sm font-medium text-ink-2">
+              {shared ? 'Total bill' : 'Amount'}{' '}
+              <span className="text-error" aria-hidden="true">
+                *
+              </span>
+            </label>
+            <div className="flex items-baseline gap-1">
+              <span className="font-display text-xl text-muted" aria-hidden="true">
+                ₹
+              </span>
+              <input
+                id="amount"
+                ref={field.ref}
+                name={field.name}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={field.value}
+                aria-invalid={fieldState.error ? true : undefined}
+                aria-describedby="amount-message"
+                onChange={(event) => {
+                  field.onChange(event.target.value);
+                }}
+                onBlur={() => {
+                  field.onChange(regroupRupees(field.value));
+                  field.onBlur();
+                }}
+                className="num min-w-0 flex-1 bg-transparent font-display text-entry tracking-[var(--tracking-display)] outline-none placeholder:text-rule"
+              />
+            </div>
+            <p
+              id="amount-message"
+              className={cn('min-h-[1lh] text-sm', fieldState.error ? 'text-error' : 'text-muted')}
+            >
+              {fieldState.error?.message}
+            </p>
+          </div>
+        )}
+      />
+
+      {type !== 'transfer' && type !== 'refund' ? (
+        <Controller
+          control={control}
+          name="categoryId"
+          render={({ field, fieldState }) => (
+            <PickerField
+              label="Category"
+              required
+              options={categoryOptions}
+              value={field.value}
+              onChange={(v) => {
+                field.onChange(v);
+              }}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+      ) : null}
+
+      <Controller
+        control={control}
+        name="accountId"
+        render={({ field, fieldState }) => (
+          <PickerField
+            label={
+              type === 'transfer'
+                ? 'From account'
+                : type === 'income' || type === 'refund'
+                  ? 'Into account'
+                  : 'Paid from'
+            }
+            required
+            options={accountOptions}
+            value={field.value}
+            onChange={(v) => {
+              field.onChange(v);
+            }}
+            error={fieldState.error?.message}
+          />
+        )}
+      />
+
+      {type === 'transfer' ? (
+        <Controller
+          control={control}
+          name="toAccountId"
+          render={({ field, fieldState }) => (
+            <PickerField
+              label="To account"
+              required
+              options={accountOptions.filter((o) => o.value !== accountId)}
+              value={field.value}
+              onChange={(v) => {
+                field.onChange(v);
+              }}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+      ) : null}
+
+      <Controller
+        control={control}
+        name="paymentMethodId"
+        render={({ fieldState }) => (
+          <PickerField
+            label="Payment method"
+            required
+            options={methodOptions}
+            value={paymentMethodId}
+            onChange={onPickMethod}
+            error={fieldState.error?.message}
+            help="UPI changes the bank account you choose above, never a separate balance."
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="date"
+        render={({ field, fieldState }) => (
+          <TextField
+            label="Date"
+            required
+            type="date"
+            max="9999-12-31"
+            ref={field.ref}
+            name={field.name}
+            value={field.value}
+            onChange={(event) => {
+              field.onChange(event.target.value);
+            }}
+            onBlur={field.onBlur}
+            error={fieldState.error?.message}
+          />
+        )}
+      />
+
+      {type === 'expense' && !editingRefund ? (
+        <div className="grid gap-3 rounded-inner bg-paper-3 p-4">
+          <Controller
+            control={control}
+            name="shared"
+            render={({ field }) => (
+              <Switch
+                label="Split with others"
+                description="Track what others owe you. The full amount still leaves your account."
+                checked={field.value}
+                onChange={(on) => {
+                  field.onChange(on);
+                  if (on && getValues('shares').length === 0) shares.append({ personName: '', amount: '' });
+                }}
+              />
+            )}
+          />
+          {shared ? (
+            <div className="grid gap-2">
+              {shares.fields.map((share, index) => (
+                <div
+                  key={share.id}
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] items-start gap-2"
+                >
+                  <Controller
+                    control={control}
+                    name={`shares.${index}.personName`}
+                    render={({ field, fieldState }) => (
+                      <TextField
+                        label="Name"
+                        required
+                        autoComplete="off"
+                        {...field}
+                        error={fieldState.error?.message}
+                      />
+                    )}
+                  />
+                  <Controller
+                    control={control}
+                    name={`shares.${index}.amount`}
+                    render={({ field, fieldState }) => (
+                      <CurrencyField
+                        label="Their share"
+                        required
+                        ref={field.ref}
+                        name={field.name}
+                        value={field.value}
+                        onValueChange={(text) => {
+                          field.onChange(text);
+                        }}
+                        onBlur={field.onBlur}
+                        error={fieldState.error?.message}
+                      />
+                    )}
+                  />
+                  <IconButton
+                    label={`Remove ${getValues(`shares.${index}.personName`) || 'this person'}`}
+                    className="mt-6"
+                    onClick={() => {
+                      shares.remove(index);
+                    }}
+                  >
+                    <Trash2 className="size-5" aria-hidden="true" />
+                  </IconButton>
+                </div>
+              ))}
+              {formState.errors.shares?.message ? (
+                <p className="text-sm text-error">{formState.errors.shares.message}</p>
+              ) : null}
+              {formState.errors.shares?.root?.message ? (
+                <p className="text-sm text-error">{formState.errors.shares.root.message}</p>
+              ) : null}
+              <Button
+                variant="text"
+                size="compact"
+                className="justify-self-start"
+                icon={<Plus className="size-4" aria-hidden="true" />}
+                onClick={() => {
+                  shares.append({ personName: '', amount: '' });
+                }}
+              >
+                Add person
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        aria-expanded={moreOpen}
+        aria-controls={moreId}
+        onClick={() => {
+          setMoreOpen((o) => !o);
+        }}
+        className="flex min-h-[var(--touch)] items-center justify-between rounded-inner text-left font-medium focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        More details
+        <ChevronDown
+          className={cn(
+            'size-5 text-muted transition-transform duration-[var(--dur-short)]',
+            moreOpen && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      <div id={moreId} hidden={!moreOpen} className="grid gap-2">
+        <Controller
+          control={control}
+          name="description"
+          render={({ field, fieldState }) => (
+            <TextField label="Description" autoComplete="off" {...field} error={fieldState.error?.message} />
+          )}
+        />
+        {type !== 'transfer' ? (
+          <Controller
+            control={control}
+            name="merchant"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Merchant or payer"
+                autoComplete="off"
+                {...field}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+        ) : null}
+        <Controller
+          control={control}
+          name="notes"
+          render={({ field, fieldState }) => (
+            <TextAreaField label="Notes" {...field} error={fieldState.error?.message} />
+          )}
+        />
+        {!existing ? (
+          <div className="grid gap-2">
+            <span className="text-sm font-medium text-ink-2">Receipts</span>
+            <label className="inline-flex min-h-[var(--control-h-compact)] cursor-pointer items-center gap-2 justify-self-start rounded-pill bg-paper-3 px-4 text-sm font-semibold focus-within:outline-2 focus-within:outline-focus hover:bg-rule">
+              <Paperclip className="size-4" aria-hidden="true" />
+              Attach a photo or PDF
+              <input
+                type="file"
+                accept={ATTACHMENT_MIME_TYPES.join(',')}
+                multiple
+                className="sr-only"
+                onChange={(event) => {
+                  const chosen = Array.from(event.target.files ?? []);
+                  const rejected = chosen.filter(
+                    (f) => !isAttachmentMimeType(f.type) || f.size > MAX_ATTACHMENT_BYTES,
+                  );
+                  setFileError(
+                    rejected.length > 0
+                      ? 'Only JPEG, PNG, WebP or PDF files up to 15 MB can be attached.'
+                      : null,
+                  );
+                  setFiles((current) => [...current, ...chosen.filter((f) => !rejected.includes(f))]);
+                  event.target.value = '';
+                }}
+              />
+            </label>
+            {fileError ? <p className="text-sm text-error">{fileError}</p> : null}
+            {files.length > 0 ? (
+              <ul className="grid gap-1 text-sm">
+                {files.map((file, i) => (
+                  <li key={`${file.name}-${String(i)}`} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{file.name}</span>
+                    <IconButton
+                      label={`Remove ${file.name}`}
+                      onClick={() => {
+                        setFiles((current) => current.filter((_, j) => j !== i));
+                      }}
+                    >
+                      <Trash2 className="size-5" aria-hidden="true" />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-sm text-muted">Stored encrypted on this phone.</p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">Add or remove receipts from the transaction’s page.</p>
+        )}
+      </div>
+
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t border-rule bg-paper-2 wide:left-[var(--rail-w)]">
+        <div className="mx-auto flex max-w-[var(--form-max)] gap-2 px-[var(--screen-pad)] py-3">
+          <Button
+            variant="secondary"
+            className="flex-1"
+            onClick={() => {
+              if (formState.isDirty) setConfirmDiscard(true);
+              else leave();
+            }}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" className="flex-1" loading={formState.isSubmitting} loadingLabel="Saving">
+            {existing ? 'Save changes' : 'Save'}
+          </Button>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard changes?"
+        confirmLabel="Discard"
+        destructive
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          form.reset(defaults);
+          leave();
+        }}
+        onCancel={() => {
+          setConfirmDiscard(false);
+        }}
+      >
+        What you entered will not be saved.
+      </ConfirmDialog>
+    </form>
+  );
+}
