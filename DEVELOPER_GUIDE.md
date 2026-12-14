@@ -4,22 +4,25 @@ How the project is built, how it is organised and why. Read [docs/MASTER_REQUIRE
 
 ## 1. Stack and versions
 
-| Area            | Choice                                                      | Version         |
-| --------------- | ----------------------------------------------------------- | --------------- |
-| UI              | React, TypeScript (strict)                                  | 19.3, 6.0       |
-| Build           | Vite, @vitejs/plugin-react                                  | 8.4, 6.3        |
-| Styling         | Tailwind CSS (via @tailwindcss/vite)                        | 4.3             |
-| Routing         | React Router                                                | 7.18            |
-| State           | Redux Toolkit, React Redux                                  | 2.16, 9.3       |
-| Forms           | React Hook Form, Zod, @hookform/resolvers                   | 7.93, 4.6, 7.0  |
-| Charts          | Recharts                                                    | 3.11            |
-| Dates           | Day.js                                                      | 1.11            |
-| Native          | Capacitor (core, android, cli), @capacitor/app              | 8.7, 8.1        |
-| Icons           | lucide-react                                                | 1.91            |
-| Fonts           | @fontsource Wix Madefor Display and Text (bundled, offline) | 5.3             |
-| Class helpers   | clsx, tailwind-merge                                        | 2.1, 3.7        |
-| Tests           | Vitest, Testing Library, jsdom                              | 5.1, 16.3, 31.3 |
-| Lint and format | ESLint (typescript-eslint strict type-checked), Prettier    | 10.17, 3.10     |
+| Area              | Choice                                                      | Version         |
+| ----------------- | ----------------------------------------------------------- | --------------- |
+| UI                | React, TypeScript (strict)                                  | 19.3, 6.0       |
+| Build             | Vite, @vitejs/plugin-react                                  | 8.4, 6.3        |
+| Styling           | Tailwind CSS (via @tailwindcss/vite)                        | 4.3             |
+| Routing           | React Router                                                | 7.18            |
+| State             | Redux Toolkit, React Redux                                  | 2.16, 9.3       |
+| Forms             | React Hook Form, Zod, @hookform/resolvers                   | 7.93, 4.6, 7.0  |
+| Charts            | Recharts                                                    | 3.11            |
+| Dates             | Day.js                                                      | 1.11            |
+| Native            | Capacitor (core, android, cli), @capacitor/app              | 8.7, 8.1        |
+| Database          | @capacitor-community/sqlite (SQLCipher 4.17 on Android)     | 8.1.1           |
+| Files             | @capacitor/filesystem (private app storage)                 | 8.1.6           |
+| Dev/test database | sql.js (in-memory SQLite, never in production builds)       | 1.17            |
+| Icons             | lucide-react                                                | 1.91            |
+| Fonts             | @fontsource Wix Madefor Display and Text (bundled, offline) | 5.3             |
+| Class helpers     | clsx, tailwind-merge                                        | 2.1, 3.7        |
+| Tests             | Vitest, Testing Library, jsdom                              | 5.1, 16.3, 31.3 |
+| Lint and format   | ESLint (typescript-eslint strict type-checked), Prettier    | 10.17, 3.10     |
 
 ### Version decisions (December 2026)
 
@@ -46,9 +49,13 @@ src/
     layout/       AppShell, TopBar, MainNav (bottom bar and rail)
     ui/skiper/    Adapted Skiper UI components (theme transition, theme toggle icon)
   features/       One folder per module; screens and feature-only components
-  domain/         Financial rules, independent of React (money/ today)
-  services/       Workflows between domain and storage (theme-mode today)
-  infrastructure/ Database, encryption, files, backup (Phase 2 onwards)
+  domain/         Rules independent of React: money/, security/ (PIN policy, lockout, auto-lock)
+  services/       Workflows: SecurityService, AttachmentService, theme mode
+  infrastructure/
+    crypto/       WebCrypto: AES-256-GCM, PBKDF2, HKDF, recovery key, key escrow
+    database/     Driver interface, SQLCipher and sql.js drivers, migrations, repositories
+    storage/      Private file stores (Capacitor and in-memory)
+    platform/     Android vs development platform; database key store
   store/          Redux: UI state only
   hooks/          Shared hooks
   constants/      Navigation and other fixed configuration
@@ -105,7 +112,7 @@ Free components only, adapted to tokens and our motion and accessibility rules, 
 | No source maps in production builds                                                  | `vite.config.ts`                                                                                            |
 | Theme mode is the only value in localStorage (not personal or financial)             | `src/services/theme-mode.ts`                                                                                |
 
-Phase 2 adds SQLCipher, Keystore-backed keys, PIN unlock, recovery keys, FLAG_SECURE and the privacy cover.
+Phase 2 security (SQLCipher, Keystore-held key, PIN, lockout, recovery key, encrypted attachments, FLAG_SECURE, privacy cover, auto-lock) is described in [docs/SECURITY_ARCHITECTURE.md](docs/SECURITY_ARCHITECTURE.md), including what still needs checking on a device.
 
 ## 5. Android
 

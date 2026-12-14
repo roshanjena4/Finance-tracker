@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
   plugins: {
     // Edge-to-edge: the web layer pads itself with env(safe-area-inset-*) (viewport-fit=cover).
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover' },
+    // SQLCipher on Android. The key is set by the app (SecurityService), never the plugin default.
+    CapacitorSQLite: {
+      androidIsEncryption: true,
+      androidBiometric: { biometricAuth: false },
+    },
   },
 };
 

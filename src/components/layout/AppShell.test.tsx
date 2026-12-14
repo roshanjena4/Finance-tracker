@@ -4,12 +4,22 @@ import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/app/router';
 import { makeStore } from '@/store/store';
+import { createUnlockedSecurity } from '@/test-utils/security';
+import { UnlockedSecurity } from '@/test-utils/UnlockedSecurity';
+import type { SecurityService } from '@/services/security-service';
+
+let service: SecurityService;
+beforeEach(async () => {
+  ({ service } = await createUnlockedSecurity());
+});
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <Provider store={makeStore()}>
-      <RouterProvider router={router} />
+      <UnlockedSecurity service={service}>
+        <RouterProvider router={router} />
+      </UnlockedSecurity>
     </Provider>,
   );
   return router;
@@ -40,6 +50,12 @@ describe('AppShell', () => {
     expect(router.state.location.pathname).toBe('/settings');
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+  });
+
+  it('locks from the top bar', async () => {
+    renderAt('/');
+    await userEvent.click(screen.getByRole('button', { name: 'Lock now' }));
+    expect(await service.status()).toMatchObject({ kind: 'locked' });
   });
 
   it('says plainly when a destination is not built yet', () => {

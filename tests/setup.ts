@@ -31,3 +31,9 @@ if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototy
     this.removeAttribute('open');
   };
 }
+
+// Vitest's jsdom environment may not expose WebCrypto's subtle API; use Node's implementation.
+import { webcrypto } from 'node:crypto';
+if (!(globalThis.crypto as Crypto | undefined)?.subtle) {
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
+}

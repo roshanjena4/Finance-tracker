@@ -1,0 +1,91 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SecurityProvider } from '@/app/security/SecurityProvider';
+import type { SecurityService } from '@/services/security-service';
+import { TEST_PIN, createTestSecurity } from '@/test-utils/security';
+import { SecurityGate } from './SecurityGate';
+
+async function renderGate(service: SecurityService) {
+  render(
+    <SecurityProvider service={service} initialStatus={await service.status()}>
+      <SecurityGate>
+        <p>App content</p>
+      </SecurityGate>
+    </SecurityProvider>,
+  );
+}
+
+async function typePin(pin: string) {
+  for (const digit of pin) await userEvent.click(screen.getByRole('button', { name: digit }));
+}
+
+describe('security flows', () => {
+  it('sets up a PIN, requires the recovery key to be saved, then opens the app', async () => {
+    const { service } = await createTestSecurity();
+    await renderGate(service);
+    await userEvent.click(screen.getByRole('button', { name: 'Set up my PIN' }));
+
+    await typePin('123456');
+    expect(await screen.findByText(/Avoid a straight run of digits/)).toBeInTheDocument();
+    await typePin(TEST_PIN);
+    expect(await screen.findByText('Enter the same PIN again')).toBeInTheDocument();
+    await typePin(TEST_PIN);
+
+    const panel = await screen.findByRole('group', { name: /Recovery key:/ });
+    const groups = (panel.getAttribute('aria-label') ?? '').replace('Recovery key: ', '').split(' ');
+    expect(groups).toHaveLength(8);
+
+    const saveButton = screen.getByRole('button', { name: 'I have saved it' });
+    expect(saveButton).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'I have written down my recovery key' }));
+    const check = screen.getByLabelText(/Type the last group/);
+    await userEvent.type(check, 'ZZZZ');
+    await userEvent.click(saveButton);
+    expect(await screen.findByText(/does not match the last group/)).toBeInTheDocument();
+    await userEvent.clear(check);
+    await userEvent.type(check, groups.at(-1) ?? '');
+    await userEvent.click(saveButton);
+
+    expect(await screen.findByText('App content')).toBeInTheDocument();
+  });
+
+  it('unlocks with the right PIN and explains a wrong one', async () => {
+    const { service } = await createTestSecurity();
+    await service.setUp(TEST_PIN);
+    await service.confirmRecoveryKeySaved();
+    await service.lock();
+    await renderGate(service);
+
+    await typePin('000001');
+    expect(await screen.findByText('Wrong PIN. 4 attempts left before a wait.')).toBeInTheDocument();
+    await typePin(TEST_PIN);
+    expect(await screen.findByText('App content')).toBeInTheDocument();
+  });
+
+  it('shows the wait and disables the keypad after five wrong PINs', async () => {
+    const { service } = await createTestSecurity();
+    await service.setUp(TEST_PIN);
+    await service.confirmRecoveryKeySaved();
+    await service.lock();
+    await renderGate(service);
+
+    for (let i = 0; i < 5; i += 1) {
+      await typePin('000001');
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: '0' })).not.toHaveAttribute('aria-busy');
+      });
+    }
+    expect(await screen.findByText(/Too many attempts\. Try again in 0:30\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
+  });
+
+  it('asks for the recovery key when the phone lost its key', async () => {
+    const { service, platform } = await createTestSecurity();
+    await service.setUp(TEST_PIN);
+    await service.confirmRecoveryKeySaved();
+    await service.lock();
+    platform.keyStore.forget();
+    await renderGate(service);
+    expect(await screen.findByRole('heading', { name: 'Enter your recovery key' })).toBeInTheDocument();
+  });
+});

@@ -1,14 +1,33 @@
 import { useState } from 'react';
 import { RouterProvider } from 'react-router';
+import { DevelopmentBanner } from '@/components/common/DevelopmentBanner';
+import { SecurityGate } from '@/features/security/SecurityGate';
+import type { SecurityService, SecurityStatus } from '@/services/security-service';
 import type { AppStore } from '@/store/store';
 import { AppProviders } from './providers/AppProviders';
 import { createAppRouter } from './router';
+import { AppLifecycle } from './security/AppLifecycle';
+import { SecurityProvider } from './security/SecurityProvider';
 
-export function App({ store }: { store: AppStore }) {
+export function App({
+  store,
+  security,
+  initialStatus,
+}: {
+  store: AppStore;
+  security: SecurityService;
+  initialStatus: SecurityStatus;
+}) {
   const [router] = useState(createAppRouter);
   return (
     <AppProviders store={store}>
-      <RouterProvider router={router} />
+      <SecurityProvider service={security} initialStatus={initialStatus}>
+        {security.isDevelopmentPlatform ? <DevelopmentBanner /> : null}
+        <SecurityGate>
+          <RouterProvider router={router} />
+        </SecurityGate>
+        <AppLifecycle />
+      </SecurityProvider>
     </AppProviders>
   );
 }

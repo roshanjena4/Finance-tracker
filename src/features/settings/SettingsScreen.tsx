@@ -1,4 +1,4 @@
-import { ChevronRight, Info, Palette, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Info, Palette, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 interface SettingsLink {
@@ -10,6 +10,12 @@ interface SettingsLink {
 
 /** Only sections that exist are listed; the rest are added with their phases. */
 const LINKS: readonly SettingsLink[] = [
+  {
+    to: '/settings/security',
+    label: 'Security',
+    detail: 'PIN, automatic lock and encryption',
+    icon: ShieldCheck,
+  },
   {
     to: '/settings/appearance',
     label: 'Appearance',

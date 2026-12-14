@@ -1,6 +1,7 @@
-import { ArrowLeft, Settings } from 'lucide-react';
+import { ArrowLeft, Lock, Settings } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { useSecurity } from '@/app/security/security-context';
 import { IconButton } from '@/components/common/IconButton';
 import { cn } from '@/utils/cn';
 
@@ -14,6 +15,7 @@ export interface TopBarProps {
 
 export function TopBar({ title, back = false, actions, showSettings = true }: TopBarProps) {
   const navigate = useNavigate();
+  const { lock } = useSecurity();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -48,6 +50,14 @@ export function TopBar({ title, back = false, actions, showSettings = true }: To
         ) : null}
         <h1 className="min-w-0 flex-1 truncate text-lg">{title}</h1>
         {actions}
+        <IconButton
+          label="Lock now"
+          onClick={() => {
+            void lock();
+          }}
+        >
+          <Lock className="size-6" aria-hidden="true" />
+        </IconButton>
         {showSettings ? (
           <IconButton
             label="Settings"
