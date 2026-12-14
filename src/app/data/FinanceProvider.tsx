@@ -2,14 +2,19 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSecurity } from '@/app/security/security-context';
 import { AccountBalanceService } from '@/services/account-balance-service';
 import { AccountService } from '@/services/account-service';
+import { BudgetService } from '@/services/budget-service';
 import { CategoryService } from '@/services/category-service';
 import { CreditCardService } from '@/services/credit-card-service';
 import { InvestmentService } from '@/services/investment-service';
 import { IpoService } from '@/services/ipo-service';
 import { NetWorthService } from '@/services/net-worth-service';
+import { NotificationService } from '@/services/notification-service';
 import { PeopleService } from '@/services/people-service';
 import { PaymentMethodService } from '@/services/payment-method-service';
+import { RecurringService } from '@/services/recurring-service';
+import { ReminderService } from '@/services/reminder-service';
 import { TransactionService } from '@/services/transaction-service';
+import { BackgroundWork } from './BackgroundWork';
 import { FinanceContext, type FinanceContextValue } from './finance-context';
 
 /** Creates the services over the open database. Rendered only while the app is unlocked. */
@@ -35,11 +40,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       ipos: new IpoService(db, files),
       people: new PeopleService(db),
       netWorth: new NetWorthService(db, files),
+      budgets: new BudgetService(db),
+      recurring: new RecurringService(db, files),
+      reminders: new ReminderService(db),
+      notifications: new NotificationService(db, files, service.notifications),
     };
   }, [service]);
   const value = useMemo<FinanceContextValue>(
     () => ({ services, version, changed }),
     [services, version, changed],
   );
-  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+  return (
+    <FinanceContext.Provider value={value}>
+      <BackgroundWork />
+      {children}
+    </FinanceContext.Provider>
+  );
 }

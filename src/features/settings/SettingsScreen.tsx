@@ -1,4 +1,14 @@
-import { ChevronRight, CreditCard, Info, Palette, ShieldCheck, Tags, type LucideIcon } from 'lucide-react';
+import {
+  Bell,
+  ChevronRight,
+  CreditCard,
+  Info,
+  Palette,
+  Repeat,
+  ShieldCheck,
+  Tags,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link } from 'react-router';
 
 interface SettingsLink {
@@ -16,6 +26,18 @@ const LINKS: readonly SettingsLink[] = [
     label: 'Payment methods',
     detail: 'UPI apps, cards and linked accounts',
     icon: CreditCard,
+  },
+  {
+    to: '/settings/recurring',
+    label: 'Recurring rules',
+    detail: 'Salary, rent, bills and other repeating entries',
+    icon: Repeat,
+  },
+  {
+    to: '/settings/reminders',
+    label: 'Reminders & notifications',
+    detail: 'Card dues, entries to review, budgets, your reminders',
+    icon: Bell,
   },
   {
     to: '/settings/security',

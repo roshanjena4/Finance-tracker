@@ -111,6 +111,7 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | 3 | accounts-transactions | 4 | Implemented, tested (sql.js) |
 | 4 | credit-cards | 5 | Implemented, tested (sql.js), including an upgrade from version 3 with data |
 | 5 | investments | 6 | Implemented, tested (sql.js); rebuilds `transactions` with the same safe procedure as migration 4 |
+| 6 | budgets-recurring-reminders | 7 | Implemented, tested (sql.js); new tables only, no rebuild |
 
 Migration rules, as implemented:
 - **Table rebuilds** (SQLite cannot change constraints in place) set `rebuildsTables: true`. The migrator then follows SQLite's documented procedure: `PRAGMA foreign_keys = OFF` outside the transaction, then create the new table, copy, drop, rename, and recreate the indexes. `PRAGMA foreign_key_check` must return nothing before commit, and foreign keys are switched back on afterwards, even on failure. Triggers that refer to a rebuilt table are dropped and recreated from their original text.
@@ -520,6 +521,72 @@ Link tables to encrypted `attachments`, like `transaction_attachments` (bills fo
 - CHECK: no category if and only if the type is transfer, card_payment or settlement, or the investment action is buy, opening, sell or withdraw.
 
 Seeded ledger accounts: `income:investment` (interest and dividends) and `income:investment-gains` (realised gains and losses).
+
+## Phase 7 changes (migration 6)
+
+MASTER_REQUIREMENTS §17 lists budgets, budget_categories, recurring_rules, pending_recurring_transactions, reminders and monthly_snapshots. Phase 7 implements the first five as four tables: an overall budget and a category budget differ only in whether a category is set, so one `budgets` table holds both. `monthly_snapshots` belongs to reporting (Phase 8).
+
+### budgets
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| month | TEXT | `YYYY-MM`, a real month (CHECK) |
+| category_id | INTEGER NULL | FK → categories ON DELETE RESTRICT. NULL = the overall monthly budget. Must be an expense category, top-level or subcategory (triggers on insert and update) |
+| amount_paise | INTEGER | 1 to 9,999,999,999,999 |
+| warning_percent | INTEGER | 1–100 |
+| warned_at, exceeded_at | TEXT NULL | when the warning and the overspend were last notified; cleared when the amount or warning level changes |
+| created_at, updated_at | TEXT | UTC |
+
+Indexes: `ux_budgets_overall` (one overall budget a month, partial on `category_id IS NULL`), `ux_budgets_category` (one budget per category a month), `ix_budgets_category`.
+
+Rules:
+- Rows are written only when the person saves a month. A new month has none: nothing is copied silently (§9). "Start from November" fills the form; the person saves it.
+- Spending is never stored. It is calculated from `transactions` for the month (see ACCOUNTING_CONVENTIONS §4d), so it cannot drift. Past months keep their rows: that is the budget history.
+- Deleting a category removes its budget rows (the delete dialog says so). Its transactions and recurring rules move to the chosen category.
+
+### recurring_rules
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| name | TEXT | 1–60 |
+| type | TEXT | income, expense, transfer, card_payment |
+| amount_paise | INTEGER | > 0 |
+| account_id | INTEGER | FK → accounts |
+| to_account_id | INTEGER NULL | FK → accounts; set if and only if transfer or card_payment; differs from account_id |
+| category_id | INTEGER NULL | FK → categories; set if and only if income or expense |
+| payment_method_id | INTEGER | FK → payment_methods |
+| description, merchant, notes | TEXT NULL | ≤ 200 / 100 / 1000 |
+| frequency, every | TEXT, INTEGER | daily, weekly, monthly or yearly; every 1–99 |
+| start_date, end_date | TEXT, TEXT NULL | end ≥ start |
+| next_index | INTEGER | ≥ 0; the first occurrence not yet created |
+| is_enabled | INTEGER | 0/1 |
+| created_at, updated_at | TEXT | UTC |
+
+Occurrence *n* is `start_date + n × every units`, counted from the start each time, so a rule on the 31st falls on 28 February and on 31 March again.
+
+### pending_recurring_transactions
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| rule_id | INTEGER | FK → recurring_rules ON DELETE CASCADE |
+| due_date | TEXT | date; UNIQUE (rule_id, due_date) |
+| status | TEXT | pending, confirmed, skipped |
+| transaction_id | INTEGER NULL | UNIQUE FK → transactions; set if and only if confirmed |
+| resolved_at | TEXT NULL | NULL if and only if pending |
+| created_at | TEXT | UTC |
+
+A pending row holds no amounts and has no journal entry: it is not a transaction, so it cannot affect balances, income, expenses or budgets (§13). The rule's template is read when the entry is reviewed. Confirming creates the transaction and marks the row in one database transaction. Duplicate generation is impossible: the cursor (`next_index`) and the unique (rule_id, due_date) index both guard it, so a crash half-way through is harmless (tested).
+
+### reminders
+
+`title` (1–80), `notes` (≤ 500), `due_date`, `repeat` (none, weekly, monthly, yearly), `days_before` (0–30), `is_enabled`, `completed_at` (one-off reminders only), timestamps. Card-due, recurring and budget notifications are derived from their own tables and need no rows here.
+
+### app_settings key
+
+`notifications`: JSON with `enabled`, `cardDue`, `cardDaysBefore` (0–30), `recurring`, `budgets`, `reminders`. Read defensively: anything missing or invalid falls back to the defaults (all kinds on, notifications off until the person allows them).
 
 ## Planned tables
 

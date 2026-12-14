@@ -32,7 +32,7 @@ export function TextField({
   const messageId = `${inputId}-message`;
 
   return (
-    <div className={cn('grid gap-1', className)}>
+    <div className={cn('grid min-w-0 gap-1', className)}>
       <label htmlFor={inputId} className="text-sm font-medium text-ink-2">
         {label}
         {required ? (
@@ -43,7 +43,7 @@ export function TextField({
       </label>
       <div
         className={cn(
-          'flex min-h-[var(--control-h)] items-center gap-2 rounded-inner bg-paper-2 px-4',
+          'flex min-h-[var(--control-h)] min-w-0 items-center gap-2 rounded-inner bg-paper-2 px-4',
           'shadow-[inset_0_0_0_1px_var(--color-field-edge)] transition-shadow duration-[var(--dur-micro)]',
           'focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]',
           error &&
@@ -59,7 +59,7 @@ export function TextField({
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={messageId}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted disabled:cursor-not-allowed"
+          className="w-0 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted disabled:cursor-not-allowed"
           {...inputProps}
         />
         {suffix}

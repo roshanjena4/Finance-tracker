@@ -143,6 +143,23 @@ Realised gains are kept apart from ordinary income: `periodTotals` returns them 
 
 Deleting an investment event reverses it on its own date, like any transaction. It is refused if it would leave negative units or a negative balance (delete later events first), and it reopens a holding it had closed. Investment and settlement rows are changed from their investment or person page, never from the transaction form.
 
+## 4d. Budgets and recurring entries (Phase 7)
+
+**Budget spending** for a month is calculated from active transactions dated in that month whose category is an expense category (product decision, 14 December 2026):
+
+| Transaction | Counts as |
+| --- | --- |
+| Expense from a bank, cash or card | its amount (a card purchase counts when made, not when the bill is paid) |
+| Shared expense | the person's own share only (bill − what others owe) |
+| Card charge (fee, interest, GST) | its amount, in its category |
+| Investment charge filed under an expense category | its amount |
+| Refund | minus its amount, in the month the refund is dated, in the original's category |
+| Deleted transactions, income, transfers, card bill payments | nothing |
+
+A category budget includes its subcategories; a subcategory budget only its own. The overall budget counts all of it. The total equals the ledger's expense total for the month (tested). Each budget's warning and overspend are notified once; changing its amount or warning level re-arms both.
+
+**Recurring entries** are not transactions until confirmed. Pending entries have no journal entry, so they never change balances, income, expenses, net worth or budgets (§13). Confirming posts an ordinary transaction (the rule's template, or the person's edited version) dated on the entry's due date, using the same posting rules as any other transaction. Skipping posts nothing.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.
@@ -160,4 +177,4 @@ All figures come from `AccountBalanceService`, which reads the ledger. No figure
 
 | Phase | Adds |
 | --- | --- |
-| 7 | Recurring and pending transactions (never posted until confirmed) |
+| 8 | Monthly snapshots for reports and net worth history (derived from the ledger, never a second source of truth) |

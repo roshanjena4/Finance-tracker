@@ -1,6 +1,8 @@
 import { isCategoryIcon } from '@/domain/transactions/category-icons';
 import { CATEGORY_COLORS, type CategoryColor, type CategoryKind } from '@/domain/transactions/types';
 import type { SqlDriver } from '@/infrastructure/database/driver';
+import { BudgetRepository } from '@/infrastructure/database/repositories/budget-repository';
+import { RecurringRepository } from '@/infrastructure/database/repositories/recurring-repository';
 import {
   CategoryRepository,
   type CategoryRecord,
@@ -124,13 +126,21 @@ export class CategoryService {
     });
   }
 
-  async usage(id: number): Promise<{ transactions: number; children: number }> {
-    return new CategoryRepository(this.db).usage(id);
+  /** What uses a category: transactions and recurring rules (which move together), subcategories, budgets. */
+  async usage(
+    id: number,
+  ): Promise<{ transactions: number; children: number; rules: number; budgets: number }> {
+    return {
+      ...(await new CategoryRepository(this.db).usage(id)),
+      rules: await new RecurringRepository(this.db).countForCategory(id),
+      budgets: await new BudgetRepository(this.db).countForCategory(id),
+    };
   }
 
   /**
    * Deletes a category. If transactions use it, `reassignTo` must name another category of the
-   * same kind; those transactions move there first. Ledger amounts are never touched.
+   * same kind; those transactions, and recurring rules using it, move there first. Ledger amounts
+   * are never touched. Budgets set for the category are removed with it.
    */
   async delete(id: number, reassignTo?: number): Promise<void> {
     await this.db.transaction(async (tx) => {
@@ -140,7 +150,9 @@ export class CategoryService {
       const usage = await repo.usage(id);
       if (usage.children > 0)
         throw new CategoryError('Delete or move its subcategories first.', 'has-subcategories');
-      if (usage.transactions > 0) {
+      const rules = new RecurringRepository(tx);
+      const ruleCount = await rules.countForCategory(id);
+      if (usage.transactions > 0 || ruleCount > 0) {
         if (reassignTo === undefined)
           throw new CategoryError('Transactions use this category. Choose where they should move.', 'in-use');
         const target = await repo.get(reassignTo);
@@ -148,7 +160,9 @@ export class CategoryService {
           throw new CategoryError('Choose another category of the same kind.', 'invalid');
         }
         await repo.reassignTransactions(id, reassignTo, this.iso());
+        await rules.reassignCategory(id, reassignTo, this.iso());
       }
+      await new BudgetRepository(tx).deleteForCategory(id);
       await repo.delete(id);
     });
   }

@@ -61,7 +61,7 @@ describe('AppShell', () => {
   it('says plainly when a destination is not built yet', () => {
     renderAt('/reports');
     expect(
-      screen.getByRole('heading', { name: 'Reports, budgets and exports are not built yet' }),
+      screen.getByRole('heading', { name: 'Analytics, monthly reports and exports are not built yet' }),
     ).toBeInTheDocument();
   });
 });

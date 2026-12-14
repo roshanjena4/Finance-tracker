@@ -1,6 +1,7 @@
 import type { SqlDriver } from '@/infrastructure/database/driver';
 import type { FileStore } from '@/infrastructure/storage/file-store';
 import type { DatabaseKeyStore } from './database-key-store';
+import type { NotificationPort } from './notifications';
 
 /**
  * Everything the security and data services need from the device. On Android every part is
@@ -11,6 +12,7 @@ export interface Platform {
   kind: 'android' | 'development';
   keyStore: DatabaseKeyStore;
   files: FileStore;
+  notifications: NotificationPort;
   /** True when a database file already exists on this device. */
   databaseExists(): Promise<boolean>;
   /** Opens the database with the stored key. */

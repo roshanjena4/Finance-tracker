@@ -1,13 +1,17 @@
 import { createContext, useContext } from 'react';
 import type { AccountBalanceService } from '@/services/account-balance-service';
 import type { AccountService } from '@/services/account-service';
+import type { BudgetService } from '@/services/budget-service';
 import type { CategoryService } from '@/services/category-service';
 import type { CreditCardService } from '@/services/credit-card-service';
 import type { InvestmentService } from '@/services/investment-service';
 import type { IpoService } from '@/services/ipo-service';
 import type { NetWorthService } from '@/services/net-worth-service';
+import type { NotificationService } from '@/services/notification-service';
 import type { PeopleService } from '@/services/people-service';
 import type { PaymentMethodService } from '@/services/payment-method-service';
+import type { RecurringService } from '@/services/recurring-service';
+import type { ReminderService } from '@/services/reminder-service';
 import type { TransactionService } from '@/services/transaction-service';
 
 export interface FinanceServices {
@@ -21,6 +25,10 @@ export interface FinanceServices {
   ipos: IpoService;
   people: PeopleService;
   netWorth: NetWorthService;
+  budgets: BudgetService;
+  recurring: RecurringService;
+  reminders: ReminderService;
+  notifications: NotificationService;
 }
 
 export interface FinanceContextValue {

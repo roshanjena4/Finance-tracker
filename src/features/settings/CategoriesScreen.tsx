@@ -36,7 +36,11 @@ export function CategoriesScreen() {
   const tree = useLoad((s) => s.categories.tree(), []);
   const [actionsFor, setActionsFor] = useState<CategoryRecord | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [deleting, setDeleting] = useState<{ category: CategoryRecord; transactions: number } | null>(null);
+  const [deleting, setDeleting] = useState<{
+    category: CategoryRecord;
+    transactions: number;
+    budgets: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const run = (work: () => Promise<void>, done: string) => {
@@ -180,7 +184,13 @@ export function CategoriesScreen() {
                 act: () => {
                   void services.categories.usage(actionsFor.id).then((usage) => {
                     if (usage.children > 0) setError('Delete or move its subcategories first.');
-                    else setDeleting({ category: actionsFor, transactions: usage.transactions });
+                    // Recurring rules move with the transactions.
+                    else
+                      setDeleting({
+                        category: actionsFor,
+                        transactions: usage.transactions + usage.rules,
+                        budgets: usage.budgets,
+                      });
                   });
                 },
               },
@@ -221,6 +231,7 @@ export function CategoriesScreen() {
         <DeleteCategory
           category={deleting.category}
           transactions={deleting.transactions}
+          budgets={deleting.budgets}
           targets={tree.data
             .flatMap((c) => [c, ...c.children])
             .filter((c) => c.kind === deleting.category.kind && c.id !== deleting.category.id)}
@@ -368,12 +379,14 @@ function CategoryEditor({
 function DeleteCategory({
   category,
   transactions,
+  budgets,
   targets,
   onClose,
   onDone,
 }: {
   category: CategoryRecord;
   transactions: number;
+  budgets: number;
   targets: CategoryRecord[];
   onClose: () => void;
   onDone: () => void;
@@ -411,8 +424,11 @@ function DeleteCategory({
         onConfirm={remove}
       >
         {transactions > 0 && targetName
-          ? `${String(transactions)} transactions move to ${targetName}. Amounts and balances do not change.`
+          ? `${String(transactions)} transactions and recurring rules move to ${targetName}. Amounts and balances do not change.`
           : 'It is not used by any transaction. This cannot be undone.'}
+        {budgets > 0
+          ? ` Its ${String(budgets)} budget ${budgets === 1 ? 'entry is' : 'entries are'} removed.`
+          : ''}
       </ConfirmDialog>
     );
   }
@@ -420,8 +436,8 @@ function DeleteCategory({
     <BottomSheet open title={`Move ${category.name}’s transactions`} onClose={onClose}>
       <div className="grid gap-3">
         <p className="text-sm text-ink-2">
-          {String(transactions)} transactions use {category.name}. Choose where they should move before it is
-          deleted. Or turn the category off instead to keep it on old transactions.
+          {String(transactions)} transactions and recurring rules use {category.name}. Choose where they
+          should move before it is deleted. Or turn the category off instead to keep it on old transactions.
         </p>
         {error ? (
           <Banner tone="error" live>

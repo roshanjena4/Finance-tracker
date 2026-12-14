@@ -1,0 +1,148 @@
+import { BudgetService } from './budget-service';
+import { NotificationService } from './notification-service';
+import { RecurringService } from './recurring-service';
+import { ReminderService } from './reminder-service';
+import { DEFAULT_PREFERENCES } from '@/domain/reminders/notifications';
+import { createFinance } from '@/test-utils/finance';
+
+const TODAY = '2026-12-14';
+
+async function setup() {
+  const f = await createFinance();
+  const reminders = new ReminderService(f.db);
+  const notifications = new NotificationService(f.db, f.platform.files, f.platform.notifications);
+  return { f, reminders, notifications, port: f.platform.notifications };
+}
+
+describe('ReminderService', () => {
+  it('creates, completes and repeats reminders', async () => {
+    const { reminders } = await setup();
+    const once = await reminders.create({
+      title: 'Renew car insurance',
+      dueDate: '2026-12-20',
+      repeat: 'none',
+      daysBefore: 3,
+    });
+    const monthly = await reminders.create({
+      title: 'Check statements',
+      dueDate: '2026-12-31',
+      repeat: 'monthly',
+      daysBefore: 0,
+    });
+    await reminders.markDone(once);
+    await reminders.markDone(monthly);
+    expect(await reminders.get(once)).toMatchObject({ completedAt: expect.any(String) as string });
+    expect(await reminders.get(monthly)).toMatchObject({ dueDate: '2027-01-31', completedAt: null });
+    await expect(
+      reminders.create({ title: '', dueDate: '2026-12-20', repeat: 'none', daysBefore: 0 }),
+    ).rejects.toMatchObject({ reason: 'invalid' });
+    await expect(
+      reminders.create({ title: 'X', dueDate: '2026-12-20', repeat: 'none', daysBefore: 31 }),
+    ).rejects.toMatchObject({ reason: 'invalid' });
+  });
+
+  it('stores notification preferences', async () => {
+    const { reminders } = await setup();
+    expect(await reminders.preferences()).toEqual(DEFAULT_PREFERENCES);
+    await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true, cardDaysBefore: 5 });
+    expect(await reminders.preferences()).toMatchObject({ enabled: true, cardDaysBefore: 5 });
+  });
+});
+
+describe('NotificationService', () => {
+  it('schedules nothing until notifications are turned on', async () => {
+    const { reminders, notifications, port } = await setup();
+    await reminders.create({
+      title: 'Pay society maintenance',
+      dueDate: '2026-12-20',
+      repeat: 'none',
+      daysBefore: 0,
+    });
+    await notifications.sync(TODAY);
+    expect(port.scheduled).toEqual([]);
+  });
+
+  it('schedules card dues, recurring dates and reminders with generic text only', async () => {
+    const { f, reminders, notifications, port } = await setup();
+    await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true });
+    await reminders.create({
+      title: 'Pay ₹12,000 society maintenance',
+      dueDate: '2026-12-20',
+      repeat: 'none',
+      daysBefore: 0,
+    });
+    const card = await f.accounts.create({
+      kind: 'credit_card',
+      name: 'Example Card',
+      bankName: 'Example Bank',
+      accountType: 'credit_card',
+      openingBalance: 0,
+      openingDate: '2026-11-01',
+      creditLimit: 10_000_000,
+      statementDay: 10,
+      dueDay: 28,
+      paymentSourceAccountId: f.ids.sbi,
+    });
+    const cardMethod = (await f.methods.list()).find((m) => m.kind === 'credit_card')?.id ?? 0;
+    await f.transactions.create({
+      type: 'expense',
+      date: '2026-12-02',
+      amount: 250_000,
+      accountId: card,
+      categoryId: f.ids.food,
+      paymentMethodId: cardMethod,
+    });
+    const recurring = new RecurringService(f.db, f.platform.files);
+    await recurring.create({
+      name: 'Salary',
+      type: 'income',
+      amount: 5_000_000,
+      accountId: f.ids.icici,
+      toAccountId: null,
+      categoryId: f.ids.income,
+      paymentMethodId: f.ids.bankTransfer,
+      frequency: 'monthly',
+      every: 1,
+      startDate: '2027-01-01',
+      endDate: null,
+    });
+    await notifications.sync(TODAY);
+    expect(port.scheduled.map((n) => `${n.date} ${n.body}`)).toEqual([
+      '2026-12-20 You have a reminder today.',
+      '2026-12-25 A card payment is due in 3 days.',
+      '2026-12-28 A card payment is due today.',
+      '2027-01-01 A recurring entry is due today. Open the app to review it.',
+      '2027-02-01 A recurring entry is due today. Open the app to review it.',
+    ]);
+    // No amounts, names, accounts or the person's own reminder text ever reach a notification.
+    for (const n of port.scheduled)
+      expect(`${n.title} ${n.body}`).not.toMatch(/₹|Example|Salary|society|\d{4,}/);
+  });
+
+  it('notifies once when a budget reaches its warning level and once when exceeded', async () => {
+    const { f, reminders, notifications, port } = await setup();
+    await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true });
+    await new BudgetService(f.db).saveMonth('2026-12', {
+      overall: null,
+      categories: [{ categoryId: f.ids.food, amount: 100_000, warningPercent: 80 }],
+    });
+    const spend = (amount: number) =>
+      f.transactions.create({
+        type: 'expense',
+        date: TODAY,
+        amount,
+        accountId: f.ids.sbi,
+        categoryId: f.ids.food,
+        paymentMethodId: f.ids.gpay,
+      });
+    await spend(90_000);
+    await notifications.checkBudgets(TODAY);
+    await notifications.checkBudgets(TODAY);
+    await spend(20_000);
+    await notifications.checkBudgets(TODAY);
+    expect(port.shown).toEqual([
+      { title: 'Budget warning', body: 'A budget has reached its warning level.' },
+      { title: 'Budget exceeded', body: 'A budget has been exceeded this month.' },
+    ]);
+  });
+});

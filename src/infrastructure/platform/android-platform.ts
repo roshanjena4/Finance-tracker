@@ -2,6 +2,7 @@ import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { DATABASE_NAME, NativeSqlCipherDriver } from '@/infrastructure/database/native-driver';
 import { CapacitorFileStore } from '@/infrastructure/storage/capacitor-file-store';
 import { PluginDatabaseKeyStore } from './database-key-store';
+import { CapacitorNotifications } from './notifications';
 import type { Platform } from './platform';
 
 export function createAndroidPlatform(): Platform {
@@ -10,6 +11,7 @@ export function createAndroidPlatform(): Platform {
     kind: 'android',
     keyStore: new PluginDatabaseKeyStore(sqlite),
     files: new CapacitorFileStore(),
+    notifications: new CapacitorNotifications(),
     databaseExists: async () => (await sqlite.isDatabase(DATABASE_NAME)).result === true,
     openDatabase: () => NativeSqlCipherDriver.open(sqlite),
     discardIncompleteSetup: async () => {

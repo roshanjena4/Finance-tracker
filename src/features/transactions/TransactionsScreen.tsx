@@ -12,6 +12,7 @@ import { formatDate } from '@/utils/dates';
 import { filterFromParams } from './filters';
 import { TransactionList } from './TransactionList';
 import { useReferenceData } from './use-reference-data';
+import { PendingStrip } from '@/features/recurring/PendingStrip';
 
 const TYPE_OPTIONS = (['expense', 'income', 'transfer', 'refund', 'shared_expense'] as const).map((t) => ({
   value: t,
@@ -76,6 +77,7 @@ export function TransactionsScreen() {
 
   return (
     <div className="grid gap-3 pb-20">
+      <PendingStrip />
       <div className="flex min-h-[var(--control-h)] items-center gap-2 rounded-inner bg-paper-2 px-3 shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]">
         <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
         <input

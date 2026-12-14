@@ -4,6 +4,14 @@ import type { RouteMeta } from '@/constants/navigation';
 import { AccountDetailScreen } from '@/features/accounts/AccountDetailScreen';
 import { AccountFormScreen } from '@/features/accounts/AccountFormScreen';
 import { AccountsScreen } from '@/features/accounts/AccountsScreen';
+import { BudgetFormScreen } from '@/features/budgets/BudgetFormScreen';
+import { BudgetsScreen } from '@/features/budgets/BudgetsScreen';
+import { PendingScreen } from '@/features/recurring/PendingScreen';
+import { RecurringRuleDetailScreen } from '@/features/recurring/RecurringRuleDetailScreen';
+import { RecurringRuleFormScreen } from '@/features/recurring/RecurringRuleFormScreen';
+import { RecurringRulesScreen } from '@/features/recurring/RecurringRulesScreen';
+import { ReminderFormScreen } from '@/features/reminders/ReminderFormScreen';
+import { RemindersScreen } from '@/features/reminders/RemindersScreen';
 import { CardDetailScreen } from '@/features/cards/CardDetailScreen';
 import { EmiPlanFormScreen } from '@/features/cards/EmiPlanFormScreen';
 import { StatementScreen } from '@/features/cards/StatementScreen';
@@ -36,6 +44,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomeScreen />, handle: meta('Home') },
       { path: 'transactions', element: <TransactionsScreen />, handle: meta('Transactions') },
       { path: 'transactions/new', element: <TransactionFormScreen />, handle: meta('New transaction', true) },
+      { path: 'transactions/pending', element: <PendingScreen />, handle: meta('To review', true) },
       { path: 'transactions/:id', element: <TransactionDetailScreen />, handle: meta('Transaction', true) },
       {
         path: 'transactions/:id/edit',
@@ -60,6 +69,8 @@ export const routes: RouteObject[] = [
       { path: 'investments/:id', element: <InvestmentDetailScreen />, handle: meta('Investment', true) },
       { path: 'investments/:id/event', element: <EventFormScreen />, handle: meta('Record', true) },
       { path: 'reports', element: <ReportsScreen />, handle: meta('Reports') },
+      { path: 'reports/budgets', element: <BudgetsScreen />, handle: meta('Budgets', true) },
+      { path: 'reports/budgets/edit', element: <BudgetFormScreen />, handle: meta('Set budgets', true) },
       { path: 'settings', element: <SettingsScreen />, handle: meta('Settings', true) },
       { path: 'settings/appearance', element: <AppearanceScreen />, handle: meta('Appearance', true) },
       { path: 'settings/categories', element: <CategoriesScreen />, handle: meta('Categories', true) },
@@ -68,6 +79,29 @@ export const routes: RouteObject[] = [
         element: <PaymentMethodsScreen />,
         handle: meta('Payment methods', true),
       },
+      {
+        path: 'settings/recurring',
+        element: <RecurringRulesScreen />,
+        handle: meta('Recurring rules', true),
+      },
+      {
+        path: 'settings/recurring/new',
+        element: <RecurringRuleFormScreen />,
+        handle: meta('New recurring rule', true),
+      },
+      {
+        path: 'settings/recurring/:id',
+        element: <RecurringRuleDetailScreen />,
+        handle: meta('Recurring rule', true),
+      },
+      {
+        path: 'settings/recurring/:id/edit',
+        element: <RecurringRuleFormScreen />,
+        handle: meta('Edit recurring rule', true),
+      },
+      { path: 'settings/reminders', element: <RemindersScreen />, handle: meta('Reminders', true) },
+      { path: 'settings/reminders/new', element: <ReminderFormScreen />, handle: meta('New reminder', true) },
+      { path: 'settings/reminders/:id', element: <ReminderFormScreen />, handle: meta('Reminder', true) },
       { path: 'settings/security', element: <SecurityScreen />, handle: meta('Security', true) },
       {
         path: 'settings/security/change-pin',

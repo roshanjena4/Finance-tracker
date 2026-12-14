@@ -49,12 +49,16 @@ src/
     layout/       AppShell, TopBar, MainNav (bottom bar and rail)
     ui/skiper/    Adapted Skiper UI components (theme transition, theme toggle icon)
   features/       One folder per module; screens and feature-only components
-  domain/         Rules independent of React: money/, security/, accounting/, transactions/, cards/, investments/
+  domain/         Rules independent of React: money/, security/, accounting/, transactions/, cards/, investments/,
+                  budgets/, recurring/, reminders/
   services/       Workflows: SecurityService, AttachmentService, AccountingService,
                   AccountBalanceService, AccountService, CategoryService,
                   PaymentMethodService, TransactionService, CreditCardService,
-                  InvestmentService, IpoService, PeopleService, NetWorthService, theme mode
-  app/data/       FinanceProvider (services while unlocked) and useLoad (reloads after changes)
+                  InvestmentService, IpoService, PeopleService, NetWorthService,
+                  BudgetService, RecurringService, ReminderService, NotificationService, theme mode
+  app/data/       FinanceProvider (services while unlocked), useLoad (reloads after changes) and
+                  BackgroundWork (creates due recurring entries on unlock; after each change
+                  notifies budget crossings and reschedules device notifications)
   __tests__/accounting/  The mandatory accounting scenarios and ledger-integrity tests
   infrastructure/
     crypto/       WebCrypto: AES-256-GCM, PBKDF2, HKDF, recovery key, key escrow

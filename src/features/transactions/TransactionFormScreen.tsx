@@ -123,6 +123,23 @@ function toInput(v: TransactionFormValues, refundOf: TransactionRecord | null): 
   return { ...base, type: v.type, categoryId: v.categoryId };
 }
 
+/** Form values for a recurring entry under review: the rule's template on its due date. */
+function valuesFromDraft(input: TransactionInput): TransactionFormValues {
+  const blank = blankValues(isFormType(input.type) ? input.type : 'expense');
+  return {
+    ...blank,
+    amount: paiseToText(input.amount),
+    date: input.date,
+    accountId: input.accountId,
+    toAccountId: 'toAccountId' in input ? input.toAccountId : null,
+    categoryId: 'categoryId' in input ? input.categoryId : null,
+    paymentMethodId: input.paymentMethodId,
+    description: input.description ?? '',
+    merchant: input.merchant ?? '',
+    notes: input.notes ?? '',
+  };
+}
+
 function isFormType(value: string | null): value is FormType {
   return (
     value === 'expense' ||
@@ -142,10 +159,16 @@ export function TransactionFormScreen() {
   const typeParam = params.get('type');
   const cardParam = params.get('card');
   const refundParam = params.get('refundOf');
+  const pendingParam = params.get('pending');
+  const pendingId = editId === null && pendingParam ? Number(pendingParam) : null;
   const reference = useReferenceData();
   const existing = useLoad(async (s) => (editId !== null ? s.transactions.get(editId) : null), [editId]);
+  const pending = useLoad(
+    async (s) => (pendingId !== null ? s.recurring.draft(pendingId).catch(() => null) : null),
+    [pendingId],
+  );
 
-  if (reference.status === 'error' || existing.status === 'error') {
+  if (reference.status === 'error' || existing.status === 'error' || pending.status === 'error') {
     return (
       <ErrorState
         title="This form could not open"
@@ -154,8 +177,16 @@ export function TransactionFormScreen() {
       />
     );
   }
-  if (reference.status === 'loading' || existing.status === 'loading') {
+  if (reference.status === 'loading' || existing.status === 'loading' || pending.status === 'loading') {
     return <SkeletonRows count={4} label="Loading the form" />;
+  }
+  if (pendingId !== null && !pending.data) {
+    return (
+      <ErrorState
+        title="This entry is no longer waiting"
+        message="It may have been confirmed or skipped already."
+      />
+    );
   }
   if (editId !== null && !existing.data) {
     return <ErrorState title="This transaction no longer exists" message="It may have been deleted." />;
@@ -175,6 +206,15 @@ export function TransactionFormScreen() {
           refundOfDetail={original}
           initialType={isFormType(typeParam) ? typeParam : 'expense'}
           initialCardId={cardParam ? Number(cardParam) : null}
+          pending={
+            pending.data
+              ? {
+                  id: pending.data.pending.id,
+                  name: pending.data.pending.rule.name,
+                  input: pending.data.input,
+                }
+              : null
+          }
         />
       )}
     </WithOriginal>
@@ -216,12 +256,15 @@ function TransactionForm({
   refundOfDetail,
   initialType,
   initialCardId,
+  pending,
 }: {
   reference: Reference;
   existing: TransactionDetail | null;
   refundOfDetail: TransactionDetail | null;
   initialType: FormType;
   initialCardId: number | null;
+  /** A recurring entry being edited before it is confirmed. */
+  pending: { id: number; name: string; input: TransactionInput } | null;
 }) {
   const refundOf: TransactionRecord | null = refundOfDetail?.transaction ?? null;
   const { services, changed } = useFinance();
@@ -242,6 +285,7 @@ function TransactionForm({
 
   const defaults = useMemo<TransactionFormValues>(() => {
     if (existing) return valuesFrom(existing);
+    if (pending) return valuesFromDraft(pending.input);
     if (refundOf) {
       return {
         ...blankValues('refund'),
@@ -267,7 +311,7 @@ function TransactionForm({
       };
     }
     return { ...blank, accountId: card.id };
-  }, [existing, refundOf, initialType, initialCardId, reference.accounts]);
+  }, [existing, pending, refundOf, initialType, initialCardId, reference.accounts]);
 
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -364,6 +408,8 @@ function TransactionForm({
         if (existing) {
           await services.transactions.update(existing.transaction.id, input);
           savedId = existing.transaction.id;
+        } else if (pending) {
+          savedId = await services.recurring.confirm(pending.id, input);
         } else {
           savedId = await services.transactions.create(input);
         }
@@ -382,7 +428,9 @@ function TransactionForm({
               ? `Saved. ${String(attachFailed)} attachment could not be added.`
               : existing
                 ? 'Transaction updated'
-                : 'Transaction saved',
+                : pending
+                  ? `${pending.name} confirmed`
+                  : 'Transaction saved',
           action: { label: 'View', onAction: () => void navigate(`/transactions/${String(savedId)}`) },
         });
         leave();
@@ -427,6 +475,11 @@ function TransactionForm({
 
   return (
     <form noValidate onSubmit={(event) => void onSubmit(event)} className="grid gap-4 pb-28">
+      {pending ? (
+        <Banner tone="warn">
+          Reviewing {pending.name}. Change anything you need; saving records it and marks the entry confirmed.
+        </Banner>
+      ) : null}
       {refundMode ? (
         <Banner tone="info">
           Refund of{' '}
@@ -836,7 +889,7 @@ function TransactionForm({
             Cancel
           </Button>
           <Button type="submit" className="flex-1" loading={formState.isSubmitting} loadingLabel="Saving">
-            {existing ? 'Save changes' : 'Save'}
+            {existing ? 'Save changes' : pending ? 'Confirm' : 'Save'}
           </Button>
         </div>
       </div>

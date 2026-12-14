@@ -3,6 +3,7 @@ import type { SqlDriver, SqlExecutor } from '@/infrastructure/database/driver';
 import { SqlJsDriver } from '@/infrastructure/database/sqljs-driver';
 import { MemoryFileStore } from '@/infrastructure/storage/file-store';
 import { MemoryDatabaseKeyStore } from './database-key-store';
+import { MemoryNotifications } from './notifications';
 import type { Platform } from './platform';
 
 /** Keeps the in-memory database alive across lock and unlock, as the file is on Android. */
@@ -25,13 +26,16 @@ class ReopenableDriver implements SqlDriver {
 /**
  * In-memory platform for tests and the browser development build. Not encrypted, not persisted.
  */
-export function createMemoryPlatform(SQL: SqlJsStatic): Platform & { keyStore: MemoryDatabaseKeyStore } {
+export function createMemoryPlatform(
+  SQL: SqlJsStatic,
+): Platform & { keyStore: MemoryDatabaseKeyStore; notifications: MemoryNotifications } {
   const keyStore = new MemoryDatabaseKeyStore();
   let inner: SqlJsDriver | null = null;
   return {
     kind: 'development',
     keyStore,
     files: new MemoryFileStore(),
+    notifications: new MemoryNotifications(),
     databaseExists: () => Promise.resolve(inner !== null),
     openDatabase: async () => {
       if (!(await keyStore.hasKey())) throw new Error('The database key is not available.');
