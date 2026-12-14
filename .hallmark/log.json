@@ -1,0 +1,34 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "dusk",
+  "axes": "dark/grotesk-sans/cool",
+  "hero": "none (app)",
+  "nav": "top app bar + 5-tab bottom bar + Add pill, rail at 600dp",
+  "footer": "none (app)",
+  "imagery": "none",
+  "photos": [],
+  "entry": "none",
+  "fingerprint": "ledger-tally/owed-strip/periwinkle-apricot",
+  "sections": [
+   "shell",
+   "colour",
+   "type",
+   "buttons",
+   "fields",
+   "selection",
+   "rows",
+   "states",
+   "overlays",
+   "security"
+  ],
+  "signature": "the ledger tally with the owed strip",
+  "waived": [
+   "29"
+  ],
+  "prompt": "Design foundation for an offline Android personal finance manager (INR, ledger, light+dark)",
+  "date": "2026-12-14",
+  "mode": "build"
+ }
+]

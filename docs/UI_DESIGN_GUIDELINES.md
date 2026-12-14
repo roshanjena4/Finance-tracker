@@ -1,0 +1,652 @@
+# UI DESIGN GUIDELINES
+
+Status: **Design foundation approved** (14 December 2026). Sections 13 to 25 record the decisions. Feature screens are not designed yet.
+
+Artefacts:
+- `src/styles/tokens.css` is the single source of truth for every colour, face, size, space, radius, duration and layer.
+- `docs/design/base.css` holds the shared base rules.
+- `docs/design/foundation.html` with `foundation.css` is a living specimen of every token, component, state and the shell, in light and dark. Open it to see the system; it is not a feature screen.
+
+## 1. Purpose
+
+This document defines the visual design system and UI/UX implementation standards for the Personal Finance Manager application.
+
+The authoritative functional and business requirements are maintained in:
+`docs/MASTER_REQUIREMENTS.md`
+
+The design system below was established with the Hallmark design skill (app scope, theme Dusk). Later UI work must reuse it rather than introduce new patterns.
+
+## 2. Design Philosophy
+
+Create a premium, modern, trustworthy and professional personal finance application.
+
+The interface should feel like a carefully designed financial product rather than a generic admin dashboard or template.
+
+Priorities:
+
+- Simplicity over visual complexity.
+- Clarity over decoration.
+- Consistency across all screens.
+- Easy access to important financial information.
+- Minimal unnecessary interactions.
+- Excellent readability on mobile devices.
+- Fast and smooth user experience.
+
+Avoid:
+- Generic AI-generated dashboard layouts.
+- Excessive gradients and shadows.
+- Unnecessary animations.
+- Too many colors competing for attention.
+- Excessive cards and nested containers.
+- Inconsistent spacing and typography.
+- Decorative elements that reduce usability.
+
+## 3. Platform and Responsive Design
+
+- Android-first design.
+- Optimize primarily for mobile portrait screens.
+- Support different Android screen sizes and densities.
+- Ensure touch-friendly interactive elements.
+- Respect device safe areas and system navigation.
+- Support keyboard visibility and scrolling in forms.
+- Handle smaller screens without horizontal overflow.
+- Maintain responsive layouts for larger screens where applicable.
+
+Breakpoints (decided):
+- **Under 600dp**: the phone layout, which is the primary target.
+- **600dp and wider**: a navigation rail replaces the bottom bar, lists cap at 640px, forms at 560px, and screen padding grows from 16 to 24.
+- Layouts are checked at 360 × 640, 393 × 851 and 412 × 915 in portrait, and at 600dp+ for tablets and foldables.
+
+## 4. Design System Creation
+
+Completed: see sections 13 to 18 for the colour system, typography, spacing and layout, elevation and radii.
+
+## 5. Component Design System
+
+Completed: see section 17. Before creating a new component, check whether an existing one can be extended. Avoid unnecessary abstraction.
+
+## 6. Navigation and Interaction
+
+- Design intuitive navigation for a finance application.
+- Keep frequently used actions easy to access.
+- Maintain consistent navigation behavior.
+- Provide clear visual feedback for selected navigation items.
+- Prevent accidental destructive actions.
+- Use confirmation dialogs where appropriate.
+- Ensure forms have clear validation messages.
+- Prevent duplicate submissions.
+- Preserve user-entered form data when validation fails.
+
+The concrete decisions are in sections 19 and 20.
+
+## 7. Financial Data Presentation
+
+Financial information must be easy to understand.
+
+Follow these principles:
+
+- Display currency consistently in INR (₹).
+- Clearly distinguish income, expenses, savings and investments.
+- Use consistent visual treatment for positive and negative values.
+- Display large numbers in readable formats.
+- Use charts only when they provide meaningful insights.
+- Include appropriate labels and legends.
+- Never rely on color alone to communicate financial information.
+- Avoid misleading chart scales and visualizations.
+
+The concrete rules are in section 16 (amounts) and section 21 (charts).
+
+## 8. Screen States
+
+Every screen must consider:
+
+- Initial loading state
+- Empty state
+- Populated state
+- Error state
+- Validation state
+- Success feedback
+- Offline state where relevant
+
+Do not build only the ideal populated screen.
+
+Because the app is fully offline, there is no network "offline" state for financial data. The only offline-relevant moments are user-chosen export destinations, such as a Google Drive folder through the document picker; treat their failures as error states.
+
+## 9. Accessibility
+
+- Maintain sufficient color contrast.
+- Use readable text sizes.
+- Provide meaningful labels for controls.
+- Support screen readers.
+- Ensure touch targets are appropriately sized.
+- Do not communicate important information through color alone.
+
+Decided minimums:
+- Body text contrast at least 4.5:1, targeting 7:1.
+- Icons, focus rings and field edges at least 3:1, in both modes (verified, see section 22).
+- Body text at least 16px.
+- Touch targets at least 48 × 48dp.
+- Every icon-only button has an `aria-label`.
+- Amounts are read out in full, e.g. "minus five hundred rupees".
+- The design respects the system font scale up to 200%, so rows grow and never clip.
+- `prefers-reduced-motion` stops all non-essential motion.
+
+## 10. Design Workflow
+
+Before implementing individual screens:
+
+1. Read MASTER_REQUIREMENTS.md.
+2. Review the complete feature requirements.
+3. Establish the application's visual direction. **(Done: this document.)**
+4. Define design tokens and reusable components. **(Done: tokens.css and section 17.)**
+5. Create the initial application shell and navigation. **(Designed: section 19. Built in Phase 1.)**
+6. Implement the first screen using the established design system.
+7. Validate the design on different Android screen sizes.
+
+After implementing each screen:
+
+- Review consistency with the design system.
+- Check responsiveness.
+- Check interaction behavior.
+- Check accessibility.
+- Verify all required screen states.
+
+## 11. Design System Evolution
+
+The design system will evolve as the application develops.
+
+- Update this document when design decisions change.
+- Keep design tokens centralized.
+- Avoid screen-specific styling when a reusable pattern exists.
+- Do not introduce a new visual pattern without a clear reason.
+- Refactor inconsistent UI patterns when discovered.
+- Preserve consistency across all modules.
+
+## 12. Priority Rules
+
+When design and functionality conflict:
+
+1. Security requirements take priority.
+2. Business requirements take priority.
+3. Data integrity takes priority.
+4. Accessibility and usability must be maintained.
+5. Visual aesthetics must never compromise functionality.
+
+MASTER_REQUIREMENTS.md remains the authoritative source for application functionality and business rules.
+
+---
+
+# FINALIZED DESIGN DECISIONS
+
+## 13. Visual Identity: "Dusk"
+
+**Character:** calm, exact, unhurried. The app feels like money at the calm end of the day, never a neon trading screen or a wall of tiles.
+
+- **Quiet headings, loud figures.** Titles use Display 500 at modest sizes, and amounts carry the hierarchy.
+- **Two signal colours, each with one job.** Periwinkle means *act, selected, done*. Apricot means *owed, due, waiting, not yet settled*. Every other colour has a single narrow meaning (section 14).
+- **Surfaces are flat.** Slate in dark mode, warm bone in light mode, separated by hairlines and lightness steps instead of shadows.
+- **The signature is the ledger tally.** On the dashboard, net worth is shown as a ruled tally: Assets, Liabilities, then a heavy rule and Net worth. It uses right-aligned tabular figures, the way a ledger reads. Directly under it, a single apricot *owed strip* names the next thing due, with its action. There is never a grid of stat tiles: figures live in rows, lists and that one tally.
+- **Voice:** plain and specific. Say what happened, what is owed and what to do next, as in "Example Card bill due in 4 days", "₹420 left" or "Over by ₹600". No exclamation marks, no "Oops", no jargon.
+
+**Never:** gradients (apart from the glass rule in section 18), glow, a card inside a card, emoji as icons, red for an ordinary expense, all-caps or letter-spaced labels, a coloured dot as the only status signal, middle-dot-joined meta text (use a comma or a second line).
+
+## 14. Colour System
+
+Values are OKLCH and live only in `src/styles/tokens.css`. Components reference tokens by role and never use a literal colour.
+
+### 14.1 Semantic tokens
+
+| Token | Role | Light ("Day") | Dark ("Dusk") |
+|---|---|---|---|
+| `--color-paper` | Screen background | 95.5% 0.008 75 (bone) | 17.5% 0.014 268 (slate) |
+| `--color-paper-2` | Surface: sheets, dialogs, raised rows | 99.5% 0.003 75 | 21% 0.016 268 |
+| `--color-paper-3` | Well: secondary buttons, pressed, skeletons | 92% 0.010 75 | 25% 0.017 268 |
+| `--color-ink` | Primary text, expense amounts | 21% 0.016 268 | 96% 0.006 75 |
+| `--color-ink-2` | Secondary text, field labels | 32% 0.018 266 | 85% 0.010 262 |
+| `--color-muted` | Supporting text, paise, meta, transfers | 47% 0.016 265 | 72% 0.016 262 |
+| `--color-rule` | Hairlines and dividers | 87.5% 0.009 75 | 30% 0.016 266 |
+| `--color-field-edge` | Input and chip outlines (3:1) | 62% 0.014 265 | 52% 0.016 264 |
+| `--color-accent` | **Primary** fill: primary button, Add, switch on | 77% 0.10 274 (periwinkle) | same |
+| `--color-accent-ink` | Text on accent fill | 19% 0.035 274 | same |
+| `--color-accent-text` | Accent as text or icon: links, selected tab, success, info | 44% 0.13 274 | 84% 0.085 274 |
+| `--color-accent-tint` | Selected nav pill, selected chip, info banner | 91% 0.038 274 | 30% 0.045 274 |
+| `--color-focus` | Focus ring | 44% 0.13 274 | 80% 0.10 274 |
+| `--color-owed` | **Secondary** signal fill (apricot) | 83% 0.095 62 | same |
+| `--color-owed-text` | Owed, pending, blocked, warning as text | 50% 0.11 55 | 83% 0.095 62 |
+| `--color-owed-tint` | Owed strip, warning banner, pending badge | 93% 0.035 70 | 28% 0.035 62 |
+| `--color-income` | Income amounts and glyphs (sage) | 46% 0.09 160 | 80% 0.07 160 |
+| `--color-expense` | Expense amounts | = ink | = ink |
+| `--color-transfer` | Transfer amounts | = muted | = muted |
+| `--color-investment` | Investment amounts and series (mauve) | 48% 0.11 330 | 76% 0.09 330 |
+| `--color-error` | Validation, destructive actions, budget exceeded, overdue | 50% 0.15 28 | 72% 0.13 28 |
+| `--color-error-tint` | Error banner and badge background | 93% 0.03 28 | 28% 0.05 28 |
+| `--color-scrim` | Behind sheets and dialogs | 10% 0.022 268 / 0.55 | 8% 0.02 268 / 0.65 |
+
+Mapping to the requested roles:
+- Primary = accent (periwinkle).
+- Secondary = owed (apricot).
+- Background = paper. Surface = paper-2.
+- Primary text = ink. Secondary text = ink-2 and muted.
+- Borders = rule and field-edge.
+- Success = accent-text with a check icon.
+- Warning = owed.
+- Error = error.
+- Information = accent-text with an info icon.
+- Income, Expense and Investment as listed in the table.
+
+### 14.2 Colour rules
+- **Meaning is never colour alone.**
+  - Income: `+₹` with an arrow-in glyph.
+  - Expense: `−₹` (U+2212) with an arrow-out glyph.
+  - Transfer: no sign, the ⇄ glyph and muted text.
+  - Status always has a word and an icon.
+  - Budget meters always state what is left or over in words.
+- **Apricot means "not settled yet"** everywhere: credit-card dues, pending recurring entries, IPO amount blocked, refund pending, budget past its warning %.
+- **Red never marks an ordinary expense.** Spending is normal and is shown in ink. Error red is reserved for validation, destructive actions, overdue items and budgets that are exceeded.
+- **Accent footprint stays under 5% of any screen.** Periwinkle marks the one primary action, the current selection and focus, nothing else.
+- **Category palette.** `--cat-1` to `--cat-10` are the only colours a user can assign to a category (requirement §8 "Change colors"). They share lightness and chroma, so no category shouts. Each has a light and a dark value, and all are at least 4.5:1 on paper in both modes. They are used only in category glyphs and category chart series.
+
+## 15. Typography
+
+| Role | Token | Size / line height | Face and weight | Use |
+|---|---|---|---|---|
+| Entry figure | `--text-entry` | 44 / 1.0 | Display 500 | The amount being typed in a form |
+| Hero figure | `--text-figure` | 40 / 1.0 | Display 500 | Net worth, an account or card balance header |
+| Headline figure | `--text-xl` | 28 / 1.15 | Display 500 | Detail and sheet headlines |
+| Screen title | `--text-lg` | 23 / 1.15 | Display 500 | Top app bar title |
+| Section title | `--text-md` | 19 / 1.15 | Display 500 | Section heads within a screen |
+| Body | `--text-base` | 16 / 1.5 | Text 400; row titles 500 | Everything readable |
+| Label | `--text-sm` | 14 / 1.5 | Text 500 | Field labels, meta, badges, chips, tabs |
+| Fine | `--text-xs` | 13 / 1.5 | Text 500 | Nav labels, chart ticks; never for sentences |
+
+**Faces:**
+- Wix Madefor Display (500) and Wix Madefor Text (400, 500, 600). Three weights in total.
+- The fonts are bundled locally as woff2 under the app's assets (they are OFL-licensed). The app is offline-first, so it **never loads fonts from a CDN**. The fallback is `system-ui`.
+- `font-display: swap`, `font-synthesis: none`.
+- The recovery key is the only monospace text (`--font-key`).
+
+**Rules:**
+- Sentence case everywhere.
+- No letter-spaced or all-caps labels.
+- Headings are one weight and one colour.
+- Display tracking is −0.022em.
+- No fluid type: sizes are fixed, and the Android font scale does the scaling.
+
+## 16. Amount Presentation
+
+- **Source:** integer paise from the domain layer. Formatting happens in one shared formatter, `formatINR(paise)` using `Intl.NumberFormat('en-IN')`. A single `AmountText` component renders every amount. No screen formats money by hand.
+- **Format:** Indian grouping, always two decimals in lists and details: ₹1,25,000.50. The paise part (`.50`) is the same size in `--color-muted`. On hero figures, paise drop to 0.6em.
+- **Figures:** always `tabular-nums`, right-aligned in rows so they compare down a column.
+
+| Kind | Rendering | Colour |
+|---|---|---|
+| Income, refund received, repayment in | `+₹40,000.00` and arrow-in glyph | income (sage) |
+| Expense, charge | `−₹500.00` and arrow-out glyph | ink |
+| Transfer, card payment | `₹5,000.00` and ⇄ glyph, no sign | muted |
+| Investment movement | `₹10,000.00` and trend glyph | investment (mauve) |
+| Liability or owed (card outstanding, minimum due) | `₹2,000.00` with an "Outstanding" or "Due" label | owed-text |
+| Negative balance or net worth | `−₹60,000.00` | ink, with the minus sign |
+| Pending or unconfirmed | Muted, dashed row rule, "Not counted yet" badge | muted |
+
+- **Amounts inside a sentence** (meter notes, the owed strip, banners, dialog copy, e.g. "₹420 left", "Over by ₹600") drop `.00` when the paise are zero and show them otherwise ("₹420.50 left"). Amounts in a row's figure column, a tally or a detail value always show two decimals.
+- **Compact forms** (₹1.25 L, ₹2.3 Cr) appear only on chart axes and tick labels, never as the value of record.
+- **Screen readers:** amounts carry an accessible label in words with the sign spoken.
+
+## 17. Spacing, Layout, Shape, Elevation
+
+- **Spacing scale (4pt):** 2 · 4 · 8 · 12 · 16 · 24 · 40 · 64 (`--space-3xs` to `--space-2xl`). There are no other values.
+- **Screen padding:** 16 (24 at 600dp+).
+- **Gaps:** section gap 40; padding inside surfaces 16; gap between label, control and help text 4.
+- **Rows:** one-line row 56dp, two-line row 72dp, 12dp gap between glyph and text.
+- **Controls:** primary and secondary 48dp. Compact buttons and chips are 40dp visually, with the hit area extended to 48dp. Inputs 48dp. Add pill 56dp. Icon buttons 48 × 48dp.
+- **Radii:** card or surface 18, inner and input 10, sheet top 24, pill (buttons, chips, badges, nav pill) 999. Radii are concentric (inner = outer − padding).
+- **Elevation ladder:** whitespace, then a hairline (`--color-rule`), then a well (`--color-paper-3`), then a surface (`--color-paper-2`).
+  - **Dark mode:** no drop shadows; elevation is lightness only.
+  - **Light mode:** one soft shadow at most (`--shadow-raised`), and never a border and a shadow together.
+  - **Never** a card inside a card, and never a bordered box inside a well.
+- **Lists before cards.** Records are ruled lists on the paper, not stacks of cards. A surface (paper-2) is only for something independently interactive: a sheet, a dialog, an owed strip.
+- **Layers:** base 1, raised 10, sticky 200, nav 300, sheet 400, dialog 450, snackbar 500, tooltip 600.
+
+## 18. Components
+
+Each interactive component ships these states: default, pressed, focus-visible, disabled, loading, error and success where they apply. The specimen draws each one.
+
+### Actions
+- **Button, primary:**
+  - Periwinkle pill, `--color-accent-ink` text, a lit inset top edge.
+  - **One per screen or dialog.**
+  - Hover lightens it, press scales it to 0.97, focus draws a 2px focus outline.
+  - Disabled is 55% opacity with `not-allowed`.
+  - Loading shows a spinner and verb text ("Saving") and sets `aria-busy`.
+- **Button, secondary:** a tonal paper-3 pill. **Button, text:** accent-text, used for "See all" and in snackbars.
+- **Button, destructive:** secondary style with error text. A filled error button appears only inside its own confirm dialog.
+- **Icon button:** 48dp, `aria-label` required.
+- **Add pill (FAB):** an extended "Add" pill, 56dp, above the bottom bar on Home, Transactions and Accounts. It collapses to the icon while scrolling down. It opens the transaction form.
+
+### Inputs
+- **TextField:**
+  - Label above at 14/500.
+  - Required fields get a `*`, with a form legend "Fields marked * are required".
+  - A help or error line is reserved below, so the layout never jumps.
+  - Focus draws a 2px inset outline.
+  - Error draws a 2px error outline, an icon and a message that says what is wrong and how to fix it.
+  - Disabled is 55% opacity and uses the native `disabled` attribute.
+- **CurrencyField:**
+  - ₹ prefix, `inputmode="decimal"`, at most two decimals. The text is regrouped the Indian way when the field is left ("125000.5" becomes "1,25,000.50"); grouping while typing was dropped because it moves the caret.
+  - Parsed to **integer paise**, never to a float. Bounds are validated against the domain's limits.
+  - The main amount on a transaction form uses the 44px entry figure with an accent underline.
+- **DateField:** read-only display ("14 Dec 2026") that opens a calendar bottom sheet (Day.js), with today marked and month navigation.
+- **PickerField:** a button that looks like a field and opens a searchable bottom-sheet list. Used for category and subcategory, account, payment method (including UPI apps as methods, never balances), credit card and person.
+- **SearchField:** sticky under the top bar on list screens, with a clear button. It filters as you type.
+
+### Selection
+- **Tabs:** an underlined row (2px accent-text underline, label 600), never boxed segments. A row that doesn't fit scrolls sideways. Used for transaction type, account groups and investment types.
+- **Chips:** filter chips are outlined; when selected they get an accent-tint fill and a check. Input chips can be removed.
+- **Switch:** periwinkle when on. **Checkbox** and **Radio** are native and accent-coloured, with a 48dp row target.
+
+### Status
+- **Badge:** a pill holding a word and an icon, never a lone dot.
+
+| Tone | Badges |
+|---|---|
+| Owed | Pending, Due, Amount blocked, Refund pending, Partially allotted |
+| Done | Allotted, Received, Matured, Confirmed |
+| Error | Overdue, Not allotted (when action is needed), Over budget |
+| Neutral | Archived, Inactive, Skipped |
+
+### Lists and rows
+- **TransactionRow:**
+  - Category glyph: a category-colour icon on a 16% tint circle.
+  - Title: merchant or description.
+  - Meta: account and method separated by a comma, or the date.
+  - Signed amount on the right.
+  - Pending variant: dashed rule, muted text, "Not counted yet" badge.
+- **AccountRow:** a round initial, name, type meta and balance. Credit cards show the outstanding amount in owed-text with "Available ₹x" as meta.
+- **SectionHeader:** a section title with an optional "See all" text link. No small label above it.
+- **KeyValue (`<dl>`):** for detail screens; the term in ink-2, the value right-aligned.
+
+### Financial
+- **AmountText:** see section 16.
+- **LedgerTally (signature):**
+  - A label ("Net worth, 14 December") over the 40px figure.
+  - Then ruled rows: Assets and Liabilities, with a 2px ink rule before the Net worth total.
+  - Each row drills down to its records.
+  - Loading: a skeleton of the label, the figure and three ruled rows.
+  - Empty (no accounts yet): EmptyState "No accounts yet. Add an account to see your net worth" with an Add account action.
+  - Error: ErrorState with Retry in the tally's place.
+- **OwedStrip:** an apricot-tint strip with a clock icon, one sentence ("Example Card bill due in 4 days") and one compact action. At most one per screen, for the most urgent item.
+- **BudgetMeter:**
+  - Category name and "₹spent of ₹budget" above an 8px bar.
+  - The bar is accent-text up to the user's warning %, apricot past it, and error past 100% (capped visually).
+  - The line below always states "₹x left", "Past your 80% warning, ₹x left" or "Over by ₹x".
+
+### Overlays
+- **BottomSheet:**
+  - A paper-2 surface with a 24 top radius and a drag handle, at most 90% height, with its own scroll.
+  - Closes on scrim tap, swipe down or Android back.
+  - Used for pickers, filters and sort, quick actions on a row, and the month picker.
+- **Dialog / ConfirmDialog:**
+  - A centred surface at most 360px wide.
+  - The title states the consequence ("Delete this transaction?") and the body states the effect in figures.
+  - The confirming button carries the verb ("Delete transaction"), never "OK" or "Yes".
+  - Cancel is the secondary button.
+  - Used only for destructive or irreversible actions.
+
+### Feedback
+- **Live regions:** `role="status"` goes only on messages that appear dynamically (snackbars, form results). Static strips and banners present on load carry no live role.
+- **Snackbar:** an inverted surface (ink on paper), one line and at most one action ("View", or "Undo" for reversible non-financial actions). It sits above the bottom bar and stays 4–6s.
+- **Banner:** an inline tinted strip (info, warning, error) with an icon and one or two sentences. For persistent conditions such as "3 recurring entries are waiting for review".
+- **Skeleton:** shaped like the rows it replaces, with a gentle pulse. It shows only after 150–300ms, so fast loads never flash.
+- **EmptyState:** an icon, what is empty, why it matters, and one action ("No transactions in December. Add transaction").
+- **ErrorState:** what broke, the reassurance that data is safe where true, and Retry. Never a raw error code or a stack trace, and never anything sensitive.
+
+### Security
+- **PinPad:**
+  - **The PIN is exactly 6 digits** (decided by the product owner, 14 December 2026). Six dots that never echo the digit, a 3 × 4 keypad (64dp keys) and delete. Entry submits automatically on the sixth digit.
+  - A wrong PIN shakes the dots once (a transform, skipped under reduced motion) and shows an error line.
+  - Lockout shows a warning banner with a countdown ("Try again in 30 seconds"). It never wipes data.
+- **RecoveryKeyPanel:**
+  - The key in monospace, in groups of four, on a well.
+  - Actions: copy and save to file.
+  - An "I have saved my recovery key" checkbox gates continuing.
+  - The panel states plainly that a lost key with a forgotten PIN cannot be recovered.
+- **PrivacyCover:** shown while the app is backgrounded or in recents. A plain paper screen with the app mark and "Locked", and no figures.
+
+### Data visualisation
+- **ChartFrame:** a title that states the comparison, a legend, and an "as table" toggle that shows the same data as an accessible table. Charts (Recharts) receive **precomputed series only**. No financial maths happens in chart components.
+
+### Icons
+- Lucide icons, bundled offline, 24px (20 in rows, 16 in badges), stroke 1.75.
+- The category icon picker offers a curated Lucide subset.
+- Emoji are never used as icons.
+
+## 19. Android Shell and Navigation
+
+```
+┌──────────────────────────────┐  status bar (edge-to-edge, icons follow the mode)
+│ Title            [🔍] [🔒] [⚙] │  top app bar 64dp
+├──────────────────────────────┤
+│                              │
+│   screen content (scrolls)   │
+│                     [+ Add]  │  Add pill, bottom right
+├──────────────────────────────┤
+│ Home  Transactions  Accounts │  bottom bar 64dp + gesture inset
+│        Investments  Reports  │  (5 tabs, labels always visible)
+└──────────────────────────────┘
+```
+(The bracketed symbols in this diagram are labels only. The app uses Lucide icons.)
+
+- **Edge-to-edge:**
+  - `viewport-fit=cover` with `env(safe-area-inset-*)` padding on the bars.
+  - Status bar and Android navigation bar colours follow the mode (Capacitor StatusBar).
+  - When the keyboard opens, the focused field scrolls into view and the Save bar stays above the keyboard.
+- **Top app bar (64dp):**
+  - Screen title on the left.
+  - Actions on the right: Search (only where the screen searches), **Lock** (manual lock, §18) and **Settings**.
+  - Sub-screens show a back arrow and their title.
+  - Once content scrolls under it, the bar takes a hairline (light) or slate glass with a lit edge (dark).
+- **Bottom bar (5 tabs):** Home (Dashboard), Transactions, Accounts, Investments, Reports.
+  - Icons and labels are always visible.
+  - The current tab gets an accent-tint pill behind its icon, a 600 label and `aria-current="page"`.
+  - Re-tapping the current tab scrolls to top, then pops to the tab root.
+  - Each tab keeps its own history stack.
+- **Settings** opens from the top bar on every top-level screen as a pushed screen (no tab).
+- **600dp and wider:** a navigation rail (80dp) with the same five destinations replaces the bottom bar.
+
+### Where every module lives (navigation only; screens not designed yet)
+
+| Destination | Contents (from MASTER_REQUIREMENTS §5) |
+|---|---|
+| Home | Dashboard (§14): ledger tally, owed strip, month income, expense and savings, upcoming card bills and recurring payments. Every value drills down to its records |
+| Transactions | Transaction list, search and filters (§7); pending recurring review queue at the top (§13); add, edit, view, reverse; attachments |
+| Accounts | Tabs: Bank, Cash, Credit cards (§6, §10). Account detail with history; card detail with statements, payments, EMIs, rewards |
+| Investments | Portfolio summary, then tabs: Gold & jewellery, IPO, FD/RD, Stocks & mutual funds, PPF/EPF, Loans given, Other assets (§11, §12) |
+| Reports | Analytics, Monthly report, Compare months, Budgets, Net worth history, Export PDF/Excel/CSV (§9, §15, §16) |
+| Settings (top bar) | Categories & subcategories, Payment methods, Recurring rules, Reminders & notifications, Security (PIN, recovery key, lock), Backup & restore, Appearance, About (§8, §13, §17, §18, §19, §21) |
+
+### Routing and back behaviour
+- React Router v7. Filters, tabs, sort and the selected month live in the URL, so back restores them.
+- Android back closes the top sheet, then the dialog, then goes back in the tab's history. On a tab root it returns to Home, and on Home it exits.
+- A form with unsaved changes asks "Discard changes?" before leaving.
+
+## 20. Interaction Patterns
+
+### Adding or editing a transaction
+- **Container:** a full-screen route, not a sheet, because it has too many fields for a sheet.
+- **Order:**
+  1. Type tabs: Income, Expense, Transfer, Card purchase, Card payment, Investment, Refund, Lending, Borrowing.
+  2. The 44px amount entry.
+  3. The required fields: category, account, date, payment method.
+  4. "More details" disclosure for description, merchant, notes, attachment and shared expense.
+- **Fields follow the type** as the domain layer defines it, for example:
+  - A transfer shows From and To accounts and no category.
+  - A refund offers to link the original expense.
+  - A shared expense reveals the split with the receivable.
+- **Save bar:** sticky above the keyboard, with Cancel (secondary) and Save (primary).
+
+### Forms (all)
+- **Validation:** on blur, then live once a field has been touched. Never while the user is still typing for the first time.
+- **Required fields:** marked with `*` and a legend.
+- **Messages:** errors sit under their field and say what to do ("Choose a category to save this expense."). Never just "Invalid".
+- **Failed submit:** focus moves to the first invalid field and scrolls it into view. Every entered value is kept.
+- **Duplicate prevention:** Submit stays enabled until pressed, then shows a spinner, sets `aria-busy` and ignores further presses until the operation settles.
+- **Exits:** Save and Cancel are always visible, and leaving with unsaved changes asks first.
+- **Success:** a snackbar ("Transaction saved", with View) and a return to where the user came from.
+
+### Sheets vs dialogs vs screens
+- **Screen:** creating or editing a record.
+- **Bottom sheet:** choosing (pickers), narrowing (filters, sort, month), quick actions on a row (long-press or overflow).
+- **Dialog:** confirming something destructive or irreversible. Nothing else.
+- **Inline:** everything that can be done in place (toggles, chips, disclosure).
+
+### Destructive and sensitive actions (requirements §7, §8, §18, §19)
+- **Delete or reverse a transaction:** a ConfirmDialog stating the balance effect in figures and that it is kept in the audit history.
+- **Delete a category or account that has history:** a sheet offering reassignment or archive first. Deletion is not offered while history depends on it.
+- **Restore backup:** two steps.
+  1. A summary of the validated backup (date, version, contents).
+  2. A ConfirmDialog naming what will be replaced, with "Restore backup" as the verb.
+  The existing data stays untouched until the restore succeeds.
+- **Export:** an explicit user action that names the format and destination before writing.
+
+### Pending recurring entries (§13)
+- They appear in a review queue at the top of Transactions, with an apricot count badge, and on Home in "Upcoming".
+- Each entry offers Confirm, Edit then confirm, or Skip.
+- Until confirmed they are muted, dashed and labelled "Not counted yet", and they are excluded from every total.
+
+### Data screens
+- Every data region has four states: skeleton, empty, error, populated.
+- Long lists are virtualised, grouped by date with sticky date headers.
+- Search, filter chips and a sort sheet appear where the requirements call for them (§7, §22).
+
+### Motion (state only, never decoration)
+- **Durations:** 120ms press and tick; 220ms hover, tab and colour; 420ms sheet and dialog enter. Exits run at about 70% of the entry time.
+- **Easing:** `--ease-out` for arrivals, `--ease-in` for exits.
+- **Properties:** only `transform` and `opacity` animate. Never `transition: all`, and never width, height, top or left.
+- **Never:** page-load reveals, parallax or looping decoration. The only loops are the spinner and the skeleton pulse.
+- **Reduced motion:** with `prefers-reduced-motion`, everything ends at once.
+
+### Privacy (§18)
+- Sensitive screens set FLAG_SECURE natively, which blocks screenshots and blanks the recents preview.
+- When backgrounded, the PrivacyCover replaces content.
+- The app locks immediately on close. Manual lock is in the top bar.
+- Notification copy never contains figures or names, e.g. "A card payment is due tomorrow".
+
+## 21. Charts
+
+- **Library:** Recharts, fed with precomputed, domain-calculated series.
+- **Honest scales:** bar and area charts always start at zero. No 3D, no dual axes, and no pie or donut with more than 6 slices (the rest are grouped as "Other").
+- **Colour:**
+  - Category charts use the category palette.
+  - Income vs expense uses income (sage) vs ink-2.
+  - Investments use investment (mauve).
+  - Budget vs actual uses accent-text vs a paper-3 track.
+  - One argued series may use the accent; the others stay neutral.
+- **Labels:** axis ticks at 13px muted with compact INR (₹1.2 L). Tooltips and the table view show full figures.
+- **Required parts:** every chart has a title stating the comparison, a legend when there is more than one series, and the "as table" toggle.
+- **Dark mode:** marks use their dark token values and gridlines use the dark `--color-rule`. Light-mode colours are never inverted.
+
+## 22. Light and Dark Themes
+
+- **One token system:**
+  - `:root` holds Day (light).
+  - `[data-mode="dark"]` holds Dusk (dark).
+  - `@media (prefers-color-scheme: dark) :root:not([data-mode])` applies Dusk when following the system.
+  - `color-scheme` is set accordingly, so native controls follow.
+- **Default:** follow the system. Settings › Appearance offers System, Light or Dark.
+  - The choice is stored in app settings.
+  - A non-sensitive copy of the mode is read before first paint, so the app never flashes the wrong theme.
+  - Choosing System removes `data-mode`.
+- **Dark mode is derived, never inverted:**
+  - Hues never move between modes.
+  - Surfaces get lighter as they rise.
+  - No drop shadows.
+  - Accents are lighter and softer.
+  - Glass (blurred slate with a lit top edge) is used only on the bottom bar and on the top bar once content scrolls under it.
+- **Light mode:** warm bone paper, near-white surfaces, ink text, and one soft shadow at most.
+- **Verified contrast** (WCAG 2.x, computed from the token values):
+
+| Pairing | Light | Dark | Minimum |
+|---|---|---|---|
+| ink on paper | 15.5 | 16.9 | 7 |
+| muted on paper / paper-3 | 6.0 / 5.4 | 7.7 / 6.5 | 4.5 |
+| accent-ink on accent | 8.8 | 8.8 | 4.5 |
+| accent-text on paper | 7.1 | 11.5 | 4.5 |
+| owed-text on paper / owed-tint | 5.5 / 5.1 | 11.0 / 8.5 | 4.5 |
+| income on paper | 6.0 | 10.5 | 4.5 |
+| investment on paper | 6.1 | 8.5 | 4.5 |
+| error on paper / error-tint | 5.7 / 5.2 | 7.2 / 5.7 | 4.5 |
+| focus ring on paper | 7.1 | 10.0 | 3 |
+| field edge on paper-2 | 3.6 | 3.2 | 3 |
+| category colours on paper | 4.6 – 5.1 | 8.5 – 9.2 | 3 |
+
+## 23. Implementation Notes for Phase 1
+
+- **Tailwind v4 (done):** `src/styles/app.css` imports `src/styles/tokens.css` and maps the tokens with `@theme inline`, after removing Tailwind's default colours, fonts, sizes, radii and shadows. Utilities like `bg-paper`, `text-muted` and `rounded-card` resolve to tokens and nothing else exists. No arbitrary colour values (`bg-[#…]`) and no `transition-all` utilities.
+- **Shared components:** live in `src/components/common` and `src/components/forms`. `AmountText`, `CurrencyField`, `LedgerTally`, `BudgetMeter` and `ConfirmDialog` are shared, never feature-local.
+- **Dependencies (Phase 1, installed):** `lucide-react`, `@fontsource/wix-madefor-display` and `@fontsource/wix-madefor-text` (bundled woff2, no CDN), `clsx` and `tailwind-merge`. `framer-motion` was not needed: the adopted Skiper theme switch runs on CSS transforms and View Transitions.
+- **Built in Phase 1:** Button, IconButton, AmountText, Badge, Banner, EmptyState, ErrorState, SkeletonRows, Spinner, SegmentedControl, TextField, CurrencyField, ConfirmDialog, BottomSheet, and the shell (AppShell, TopBar, MainNav). **Built with their first feature:** DateField and PickerField (Phase 4), Snackbar (Phase 4), Tabs and Chips (Phase 4), Switch and Checkbox rows (Phase 2), TransactionRow and AccountRow (Phase 4), LedgerTally and OwedStrip (Phase 8), BudgetMeter (Phase 7), ChartFrame (Phase 8), PinPad, RecoveryKeyPanel and PrivacyCover (Phase 2).
+- **Shell parts that wait for their feature:** the Lock button in the top bar arrives with PIN unlock (Phase 2), and the Add pill arrives with the transaction form (Phase 4). Neither is shown before it works.
+- **Nav rail width** is 96dp (`--rail-w`) so that "Transactions" fits without truncation.
+
+## 24. Component Source: Skiper UI (approved 14 December 2026)
+
+The product owner asked for **free Skiper UI components** (https://skiper-ui.com) to be used wherever they improve UI and UX behaviour, for example the light and dark mode switch.
+
+**What it is:** a shadcn-compatible registry of copy-in React files (one `.tsx` per component), built on Tailwind, `framer-motion` / Motion, `clsx`, `tailwind-merge` and `lucide-react`. Some components also need `gsap` or `react-use-measure`. Install is through the shadcn CLI (e.g. `npx shadcn add @skiper-ui/skiper40`).
+
+**Licence (as published on its quick-start page):**
+- Free components may be used and modified in personal and commercial projects.
+- **Attribution to Skiper UI is required.** This goes in Settings › About ("Some interface components from Skiper UI").
+- Only components marked free are used; "Premium" components are not, unless a licence is bought.
+- The site's Terms of Service also forbid copying or redistributing site material, which sits awkwardly with the free licence. Before release, confirm with Skiper UI that free-component use in this app is covered.
+
+**Adoption rules.** A Skiper UI component is adopted only if all of these hold:
+1. **It fits a component already specified here** (section 18) or a need named in MASTER_REQUIREMENTS. It never adds an unrequested feature or a decorative effect.
+2. **It is re-skinned to `tokens.css`.** Its colours, radii, fonts and durations are replaced with our tokens, and no literal colour, gradient or font is left in. It must look like Dusk, not like the Skiper demo.
+3. **It meets the motion rules (section 20):**
+   - Only `transform` and `opacity` animate, within our durations.
+   - It has a full `prefers-reduced-motion` fallback.
+   - No looping or ambient animation, parallax, cursor effects or page-load reveals.
+4. **It meets accessibility (section 9):** a 48dp hit area, focus-visible, keyboard and screen-reader support, a `role`, and correct ARIA.
+5. **It works offline in the Capacitor Android WebView under Vite.** It has no Next.js-only APIs (`next/image`, `next/link`, server components, `next-themes` dependent on Next), no remote assets, fonts or images, and it performs acceptably on a mid-range Android phone.
+6. **Each new dependency it pulls in is approved before installation.**
+   - `framer-motion` (Motion), `clsx` and `tailwind-merge` are accepted as the base set when the first Skiper component is adopted.
+   - `gsap` and `react-use-measure` need their own justification.
+7. The adopted file lives in `src/components/ui/skiper/` with a header comment naming the source component and the changes made, and it is wrapped by our own component name (e.g. `ThemeSwitch`), so features never import Skiper files directly.
+
+**Theme switch:**
+- The Appearance control (System, Light, Dark) and the quick toggle use a free Skiper UI theme-switch component if the catalogue has one that passes the rules above. Its animated transition (typically a View Transitions reveal) must fall back to an instant swap under reduced motion and on WebViews without View Transitions support.
+- If no free Skiper theme switch qualifies, we build the same behaviour ourselves on `data-mode` (section 22).
+- Either way the mode logic stays ours: `data-mode` on `<html>`, a persisted choice, and no flash on start.
+
+**Adopted so far:**
+
+| Skiper component | Used as | Changes |
+|---|---|---|
+| skiper26 "Theme toggle btn" (free) | `src/components/ui/skiper/theme-transition.ts` (circle reveal on theme change, from the chosen control) and `ThemeToggleIcon.tsx` (half-moon icon on Settings › Appearance) | No next-themes (our `data-mode` + Redux), no GIF variant (remote images), no options panel; tokens for colour, duration and easing; CSS transforms instead of framer-motion; instant swap under reduced motion or without View Transitions |
+
+Other free candidates noted for later: skiper37 "Animated number" (for figures that change; it must keep tabular figures and only animate the display) and skiper101 "Custom tooltip".
+
+**Where to look first:** the theme switch, animated tabs and segmented controls, drawers and bottom sheets, toasts, the number or amount change animation (it must keep tabular figures and never animate the stored value), and loaders. The full free catalogue must be reviewed in a browser at build time; it renders client-side and could not be listed in advance.
+
+## 25. Requirements Traceability
+
+| Design element | Requirement |
+|---|---|
+| INR formatting, paise-based `AmountText` / `CurrencyField` | §4 Currency |
+| Five-tab bar, Settings in the top bar, module map | §5 Modules, §22 Main navigation |
+| UPI apps as payment methods in PickerField, never as balance rows | §6 |
+| Transaction form type tabs, required/optional split, attachments, shared expense | §7 |
+| Category palette and icon picker; reassign-before-delete sheet | §8 |
+| BudgetMeter with user warning %; budgets set monthly (no auto-copy UI) | §9 |
+| Card rows (outstanding, available, due) in owed tone; unbilled vs statement labels | §10 |
+| Investment tabs, mauve investment tone, status badges incl. IPO "Amount blocked" | §11 |
+| Pending recurring queue, "Not counted yet" | §13 |
+| Ledger tally, owed strip, drill-down, no tile grid | §14 Dashboard ("do not overcrowd") |
+| ChartFrame, table view, honest scales, export confirmation | §15 |
+| Net worth = Assets − Liabilities tally | §16 |
+| PinPad, lockout without wipe, RecoveryKeyPanel, PrivacyCover, manual lock, notification copy | §18 |
+| Two-step restore confirm, backup history list | §19 |
+| Form rules, four data states, search/filter/sort, destructive confirmations | §22 Forms, Data screens |
+
+Nothing in this design system adds functionality beyond MASTER_REQUIREMENTS.md.

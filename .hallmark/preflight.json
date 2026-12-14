@@ -1,0 +1,1 @@
+{ "scanned": "2026-12-14", "findings": { "fonts": "none", "palette": "none", "motion": "none", "spacing": "none", "framework": "none yet (planned: React 19 + Vite + Tailwind v4 + Capacitor Android, per docs/MASTER_REQUIREMENTS.md §3)" }, "preserve": [], "introduce": ["theme Dusk (app scope)", "tokens.css light+dark", "component specs", "Android shell"] }

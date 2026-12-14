@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design foundation: Personal Finance Manager</title>
+<meta name="claude:search" content="A design-system specimen sheet for an offline Android personal finance app. It shows colour tokens, type scale, rupee amount styles, buttons, fields, status badges, budget meters, sheets, dialogs, PIN pad and the app shell with bottom navigation. Calm slate and bone palette with periwinkle and apricot signals, in light and dark mode. Also known as a style guide or UI kit.">
+
+<meta name="description" content="The proposed Dusk design system for the Personal Finance Manager Android app: tokens, type, components, shell and states in light and dark.">
+<script>
+  (function () { try { var m = localStorage.getItem('pfm-mode'); if (m === 'light' || m === 'dark') document.documentElement.dataset.mode = m; } catch (e) {} })();
+</script>
+<!-- Specimen only: the app bundles these faces locally as woff2 and never loads a CDN. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@500&family=Wix+Madefor+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./foundation.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M2 10l10-6 10 6z"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M11 20V4M17 20v-6M2 20h20"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M17 7 7 17M17 17H7V7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 9v5M12 17.5v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+  <symbol id="i-work" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5 5h14l3 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m17 9-6 6M11 9l6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="page-head">
+    <div>
+      <h1>Design foundation</h1>
+      <p>The Dusk system for the Personal Finance Manager: tokens, type, components and the Android shell. Every amount on this sheet is an example.</p>
+    </div>
+    <div class="modes" role="group" aria-label="Colour mode">
+      <button type="button" data-mode-set="system" aria-pressed="true">System</button>
+      <button type="button" data-mode-set="light" aria-pressed="false">Light</button>
+      <button type="button" data-mode-set="dark" aria-pressed="false">Dark</button>
+    </div>
+  </header>
+
+  <!-- Shell -->
+  <section class="spec" aria-labelledby="s-shell">
+    <header><h2 id="s-shell">The shell, at phone width</h2><p>Top app bar, five tabs, one Add pill. The ledger tally is the dashboard’s signature; the content is a placeholder, not a designed screen.</p></header>
+    <div class="shell-wrap">
+      <div class="shell">
+        <div class="topbar is-scrolled">
+          <p class="title">Home</p>
+          <button class="icon-btn" type="button" aria-label="Lock now"><svg class="i"><use href="#i-lock"/></svg></button>
+          <button class="icon-btn" type="button" aria-label="Settings"><svg class="i"><use href="#i-settings"/></svg></button>
+        </div>
+        <div class="shell-body">
+          <section class="tally" aria-labelledby="nw">
+            <div class="tally-head"><h3 id="nw" class="tally-label">Net worth, 14 December</h3></div>
+            <p class="tally-figure amt amt--figure">₹12,40,000<span class="p">.00</span></p>
+            <dl>
+              <div><dt>Assets</dt><dd class="amt">₹13,00,000<span class="p">.00</span></dd></div>
+              <div><dt>Liabilities</dt><dd class="amt">−₹60,000<span class="p">.00</span></dd></div>
+              <div class="total"><dt>Net worth</dt><dd class="amt">₹12,40,000<span class="p">.00</span></dd></div>
+            </dl>
+          </section>
+          <div class="owed">
+            <svg class="i i--sm"><use href="#i-clock"/></svg>
+            <p><strong>Example Card bill</strong> due in 4 days</p>
+            <a class="btn btn--compact" href="#s-shell">Pay</a>
+          </div>
+          <section aria-labelledby="recent">
+            <div class="section-head"><h3 id="recent">This month</h3><a href="#s-rows">See all</a></div>
+            <ul class="list">
+              <li class="trow"><span class="glyph" style="--g:var(--cat-4)"><svg class="i i--sm"><use href="#i-work"/></svg></span><span class="who"><strong>Salary</strong><span class="meta">Example Bank, 1 Dec</span></span><span class="amt amt--income">+₹40,000<span class="p">.00</span></span></li>
+              <li class="trow"><span class="glyph" style="--g:var(--cat-1)"><svg class="i i--sm"><use href="#i-food"/></svg></span><span class="who"><strong>Example Kitchen</strong><span class="meta">Example Bank, UPI</span></span><span class="amt amt--expense">−₹500<span class="p">.00</span></span></li>
+            </ul>
+          </section>
+        </div>
+        <button class="fab" type="button"><svg class="i"><use href="#i-plus"/></svg>Add</button>
+        <nav class="navbar" aria-label="Main">
+          <a href="#s-shell" aria-current="page"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Home</a>
+          <a href="#s-shell"><span class="pill"><svg class="i"><use href="#i-receipt"/></svg></span>Transactions</a>
+          <a href="#s-shell"><span class="pill"><svg class="i"><use href="#i-bank"/></svg></span>Accounts</a>
+          <a href="#s-shell"><span class="pill"><svg class="i"><use href="#i-trend"/></svg></span>Investments</a>
+          <a href="#s-shell"><span class="pill"><svg class="i"><use href="#i-chart"/></svg></span>Reports</a>
+        </nav>
+      </div>
+      <div class="shell-notes">
+        <dl>
+          <div><dt>Top bar, 64dp</dt><dd>Title on the left; Search where the screen searches, Lock and Settings on the right. Takes glass and a hairline once content scrolls under it.</dd></div>
+          <div><dt>Bottom bar, five tabs</dt><dd>Home, Transactions, Accounts, Investments, Reports. Labels always shown; the current tab gets a periwinkle pill and a heavier label.</dd></div>
+          <div><dt>Add</dt><dd>One pill on Home, Transactions and Accounts. Opens the full-screen transaction form; shrinks to its icon while scrolling.</dd></div>
+          <div><dt>600dp and wider</dt><dd>A rail replaces the bottom bar; lists cap at 640px, forms at 560px.</dd></div>
+        </dl>
+        <nav class="rail" aria-label="Rail example">
+          <a href="#s-shell" aria-current="page"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Home</a>
+          <a href="#s-shell"><span class="pill"><svg class="i"><use href="#i-receipt"/></svg></span>Transactions</a>
+          <a href="#s-shell"><span class="pill"><svg class="i"><use href="#i-bank"/></svg></span>Accounts</a>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <!-- Colour -->
+  <section class="spec" aria-labelledby="s-colour">
+    <header><h2 id="s-colour">Colour</h2><p>Two signals. Periwinkle is action, selected and done; apricot is owed, due or waiting. Income, investment and error each have one role. An expense is ink with a minus sign, never red.</p></header>
+    <div class="swatches">
+      <div class="sw"><span class="sw-chip" style="background:var(--color-paper)"></span>Paper<code>--color-paper</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-paper-2)"></span>Surface<code>--color-paper-2</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-paper-3)"></span>Well<code>--color-paper-3</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-ink)"></span>Ink<code>--color-ink</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-muted)"></span>Muted<code>--color-muted</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-accent)"></span>Periwinkle<code>--color-accent</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-owed)"></span>Apricot<code>--color-owed</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-income)"></span>Income<code>--color-income</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-investment)"></span>Investment<code>--color-investment</code></div>
+      <div class="sw"><span class="sw-chip" style="background:var(--color-error)"></span>Error<code>--color-error</code></div>
+    </div>
+    <div class="stack">
+      <p class="cap">Category colours: the only ten a user can choose</p>
+      <div class="cats" aria-hidden="true">
+        <span class="cat-dot" style="background:var(--cat-1)"></span><span class="cat-dot" style="background:var(--cat-2)"></span><span class="cat-dot" style="background:var(--cat-3)"></span><span class="cat-dot" style="background:var(--cat-4)"></span><span class="cat-dot" style="background:var(--cat-5)"></span><span class="cat-dot" style="background:var(--cat-6)"></span><span class="cat-dot" style="background:var(--cat-7)"></span><span class="cat-dot" style="background:var(--cat-8)"></span><span class="cat-dot" style="background:var(--cat-9)"></span><span class="cat-dot" style="background:var(--cat-10)"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Type and amounts -->
+  <section class="spec" aria-labelledby="s-type">
+    <header><h2 id="s-type">Type and amounts</h2><p>Wix Madefor Display for titles and figures, Wix Madefor Text for everything else. Figures are tabular; paise sit in muted.</p></header>
+    <div class="spec-grid">
+      <div>
+        <div class="type-row"><span class="cap">figure 40</span><span class="amt amt--figure">₹1,25,000<span class="p">.50</span></span></div>
+        <div class="type-row"><span class="cap">xl 28</span><span class="t-xl">Example Card</span></div>
+        <div class="type-row"><span class="cap">lg 23</span><span class="t-lg">Transactions</span></div>
+        <div class="type-row"><span class="cap">md 19</span><span class="t-md">This month</span></div>
+        <div class="type-row"><span class="cap">base 16</span><span class="t-base">Paid from Example Bank</span></div>
+        <div class="type-row"><span class="cap">sm 14</span><span class="t-sm">Statement on the 12th</span></div>
+        <div class="type-row"><span class="cap">xs 13</span><span class="t-xs">Chart ticks and helper text</span></div>
+      </div>
+      <ul class="list">
+        <li class="trow"><span class="glyph" style="--g:var(--color-income)"><svg class="i i--sm"><use href="#i-in"/></svg></span><span class="who"><strong>Income</strong><span class="meta">Plus sign, sage</span></span><span class="amt amt--income">+₹40,000<span class="p">.00</span></span></li>
+        <li class="trow"><span class="glyph" style="--g:var(--color-ink-2)"><svg class="i i--sm"><use href="#i-out"/></svg></span><span class="who"><strong>Expense</strong><span class="meta">Minus sign, ink</span></span><span class="amt amt--expense">−₹500<span class="p">.00</span></span></li>
+        <li class="trow"><span class="glyph" style="--g:var(--color-muted)"><svg class="i i--sm"><use href="#i-transfer"/></svg></span><span class="who"><strong>Transfer</strong><span class="meta">No sign, muted</span></span><span class="amt amt--transfer">₹5,000<span class="p">.00</span></span></li>
+        <li class="trow"><span class="glyph" style="--g:var(--color-investment)"><svg class="i i--sm"><use href="#i-trend"/></svg></span><span class="who"><strong>Investment</strong><span class="meta">Mauve, never income</span></span><span class="amt amt--investment">₹10,000<span class="p">.00</span></span></li>
+        <li class="trow"><span class="glyph" style="--g:var(--color-owed-text)"><svg class="i i--sm"><use href="#i-card"/></svg></span><span class="who"><strong>Owed</strong><span class="meta">Card outstanding</span></span><span class="amt amt--owed">₹2,000<span class="p">.00</span></span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Buttons -->
+  <section class="spec" aria-labelledby="s-btn">
+    <header><h2 id="s-btn">Buttons</h2><p>One primary per screen or dialog. Every control is drawn here in its states.</p></header>
+    <div class="spec-grid">
+      <div class="stack"><p class="cap">Primary: default, pressed, focus, loading, disabled</p>
+        <div class="row-inline">
+          <button class="btn btn--primary" type="button">Save</button>
+          <button class="btn btn--primary is-hover is-active" type="button">Save</button>
+          <button class="btn btn--primary is-focus" type="button">Save</button>
+          <button class="btn btn--primary" type="button" aria-busy="true" disabled><span class="spinner keep-motion" aria-hidden="true"></span>Saving</button>
+          <button class="btn btn--primary" type="button" disabled>Save</button>
+        </div></div>
+      <div class="stack"><p class="cap">Secondary, text, destructive</p>
+        <div class="row-inline">
+          <button class="btn btn--secondary" type="button">Cancel</button>
+          <button class="btn btn--text" type="button">See all</button>
+          <button class="btn btn--danger" type="button">Delete</button>
+        </div></div>
+      <div class="stack"><p class="cap">Add pill and icon buttons</p>
+        <div class="row-inline">
+          <button class="fab" type="button"><svg class="i"><use href="#i-plus"/></svg>Add</button>
+          <button class="icon-btn" type="button" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+          <button class="icon-btn" type="button" aria-label="Lock now"><svg class="i"><use href="#i-lock"/></svg></button>
+        </div></div>
+    </div>
+  </section>
+
+  <!-- Fields -->
+  <section class="spec" aria-labelledby="s-form">
+    <header><h2 id="s-form">Fields and forms</h2><p>Label above, help or error below in a reserved line. Amounts are typed in rupees and stored as whole paise.</p></header>
+    <div class="spec-grid">
+      <form class="form" novalidate onsubmit="return false">
+        <p class="legend">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
+        <div class="amount-entry"><span class="label">Amount <span class="req" aria-hidden="true">*</span></span><span class="amt amt--entry">₹1,25,000<span class="p">.50</span></span></div>
+        <div class="field">
+          <label for="f-desc">Description</label>
+          <div class="control"><input id="f-desc" name="description" type="text" autocomplete="off" placeholder="What was it for"></div>
+          <p class="help">Optional</p>
+        </div>
+        <div class="field">
+          <span class="label" id="l-cat">Category <span class="req" aria-hidden="true">*</span></span>
+          <button class="control control--picker" type="button" aria-labelledby="l-cat" aria-describedby="e-cat"><span style="color:var(--color-muted)">Choose a category</span><svg class="i i--sm"><use href="#i-down"/></svg></button>
+          <p class="help is-error" id="e-cat"><svg class="i i--xs"><use href="#i-alert"/></svg>Choose a category to save this expense.</p>
+        </div>
+      </form>
+      <div class="form">
+        <div class="field">
+          <label for="f-amt">Opening balance <span class="req" aria-hidden="true">*</span></label>
+          <div class="control is-error"><span class="affix">₹</span><input id="f-amt" name="opening_balance" type="text" inputmode="decimal" value="1,000.555" aria-invalid="true" aria-describedby="e-amt"></div>
+          <p class="help is-error" id="e-amt"><svg class="i i--xs"><use href="#i-alert"/></svg>Use at most two digits after the decimal point.</p>
+        </div>
+        <div class="field">
+          <span class="label" id="l-date">Date <span class="req" aria-hidden="true">*</span></span>
+          <button class="control control--picker" type="button" aria-labelledby="l-date" aria-describedby="h-date"><span>14 Dec 2026</span><svg class="i i--sm" style="color:var(--color-muted)"><use href="#i-cal"/></svg></button>
+          <p class="help" id="h-date">Opens a calendar sheet</p>
+        </div>
+        <div class="field">
+          <label for="f-acc">Disabled field</label>
+          <div class="control is-disabled"><input id="f-acc" name="account_number" type="text" value="Not editable here" disabled></div>
+          <p class="help"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Selection -->
+  <section class="spec" aria-labelledby="s-sel">
+    <header><h2 id="s-sel">Selection and status</h2><p>Tabs are an underline, not boxes. Status badges always carry a word and an icon.</p></header>
+    <div class="spec-grid">
+      <div class="stack">
+        <div class="tabs" role="tablist" aria-label="Transaction type">
+          <button class="tab" role="tab" type="button" aria-selected="false">Income</button>
+          <button class="tab" role="tab" type="button" aria-selected="true">Expense</button>
+          <button class="tab" role="tab" type="button" aria-selected="false">Transfer</button>
+          <button class="tab" role="tab" type="button" aria-selected="false">Card purchase</button>
+          <button class="tab" role="tab" type="button" aria-selected="false">Card payment</button>
+        </div>
+        <div class="row-inline">
+          <button class="chip" type="button" aria-pressed="true"><svg class="i i--xs"><use href="#i-check"/></svg>December</button>
+          <button class="chip" type="button" aria-pressed="false">Food &amp; Dining</button>
+          <button class="chip" type="button" aria-pressed="false">UPI</button>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="check-row"><button class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="sw1"></button><span id="sw1">Track shared portion</span></div>
+        <label class="check-row"><input type="checkbox" checked> I have saved my recovery key</label>
+        <div class="row-inline">
+          <span class="badge badge--owed"><svg class="i i--xs"><use href="#i-clock"/></svg>Pending</span>
+          <span class="badge badge--owed"><svg class="i i--xs"><use href="#i-lock"/></svg>Amount blocked</span>
+          <span class="badge badge--done"><svg class="i i--xs"><use href="#i-check"/></svg>Allotted</span>
+          <span class="badge badge--error"><svg class="i i--xs"><use href="#i-alert"/></svg>Overdue</span>
+          <span class="badge badge--neutral">Archived</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Rows and meters -->
+  <section class="spec" aria-labelledby="s-rows">
+    <header><h2 id="s-rows">Rows and budget meters</h2><p>A pending recurring entry is dashed and muted, and labelled as not counted. Meters always say what is left in words.</p></header>
+    <div class="spec-grid">
+      <ul class="list">
+        <li class="trow"><span class="initial" aria-hidden="true">E</span><span class="who"><strong>Example Bank savings</strong><span class="meta">Bank account</span></span><span class="amt">₹85,000<span class="p">.00</span></span></li>
+        <li class="trow"><span class="initial" aria-hidden="true">C</span><span class="who"><strong>Cash</strong><span class="meta">Cash</span></span><span class="amt">₹2,000<span class="p">.00</span></span></li>
+        <li class="trow is-pending"><span class="glyph" style="--g:var(--cat-6)"><svg class="i i--sm"><use href="#i-home"/></svg></span><span class="who"><strong>Room rent</strong><span class="meta">Recurring, due 1 Jan</span></span><span class="end"><span class="amt">−₹12,000<span class="p">.00</span></span><span class="badge badge--owed"><svg class="i i--xs"><use href="#i-clock"/></svg>Not counted yet</span></span></li>
+      </ul>
+      <div class="stack" style="gap:var(--space-lg)">
+        <div class="meter" style="--v:0.42"><div class="meter-top"><strong>Food &amp; Dining</strong><span class="amt">₹4,200 of ₹10,000</span></div><div class="meter-bar" role="progressbar" aria-valuenow="42" aria-valuemin="0" aria-valuemax="100" aria-label="Food and Dining budget used"><span></span></div><p class="meter-note">₹5,800 left</p></div>
+        <div class="meter is-warn" style="--v:0.86"><div class="meter-top"><strong>Transportation</strong><span class="amt">₹2,580 of ₹3,000</span></div><div class="meter-bar" role="progressbar" aria-valuenow="86" aria-valuemin="0" aria-valuemax="100" aria-label="Transportation budget used"><span></span></div><p class="meter-note"><svg class="i i--xs"><use href="#i-alert"/></svg>Past your 80% warning, ₹420 left</p></div>
+        <div class="meter is-over" style="--v:1"><div class="meter-top"><strong>Personal &amp; Shopping</strong><span class="amt">₹5,600 of ₹5,000</span></div><div class="meter-bar" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-valuetext="112% used, over by ₹600" aria-label="Personal and Shopping budget used"><span></span></div><p class="meter-note"><svg class="i i--xs"><use href="#i-alert"/></svg>Over by ₹600</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- States -->
+  <section class="spec" aria-labelledby="s-states">
+    <header><h2 id="s-states">Screen states</h2><p>Every region that loads data draws loading, empty, error and full.</p></header>
+    <div class="spec-grid">
+      <div class="stack"><p class="cap">Loading</p>
+        <div class="skel" aria-hidden="true"><span></span><span class="two"><span></span><span></span></span><span></span></div>
+        <div class="skel" aria-hidden="true"><span></span><span class="two"><span></span><span></span></span><span></span></div>
+      </div>
+      <div class="empty"><svg class="i"><use href="#i-inbox"/></svg><h3>No transactions in December</h3><p>Record income or a spend and it appears here.</p><button class="btn btn--secondary btn--compact" type="button">Add transaction</button></div>
+      <div class="stack">
+        <div class="banner banner--error" role="alert"><svg class="i i--sm"><use href="#i-alert"/></svg><p>Could not load accounts. Your data is safe; try again.</p></div>
+        <div class="banner banner--warn"><svg class="i i--sm"><use href="#i-clock"/></svg><p>3 recurring entries are waiting for review.</p></div>
+        <div class="banner banner--info"><svg class="i i--sm"><use href="#i-info"/></svg><p>Budgets are set month by month.</p></div>
+        <div class="snackbar"><span>Transaction saved</span><button class="btn btn--text btn--compact" type="button">View</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Overlays -->
+  <section class="spec" aria-labelledby="s-over">
+    <header><h2 id="s-over">Sheets and dialogs</h2><p>Sheets for choosing, filtering and quick actions. Dialogs only for actions that destroy or replace data.</p></header>
+    <div class="spec-grid">
+      <div class="overlay overlay--sheet">
+        <div class="sheet" role="dialog" aria-modal="false" aria-labelledby="sh1">
+          <span class="handle" aria-hidden="true"></span>
+          <h3 id="sh1">Choose an account</h3>
+          <div class="control"><svg class="i i--sm" style="color:var(--color-muted)"><use href="#i-search"/></svg><input type="search" name="q" aria-label="Search accounts" placeholder="Search"></div>
+          <ul class="list">
+            <li class="trow"><span class="initial" aria-hidden="true">E</span><span class="who"><strong>Example Bank savings</strong><span class="meta">Bank account</span></span><svg class="i i--sm" style="color:var(--color-accent-text)"><use href="#i-check"/></svg></li>
+            <li class="trow"><span class="initial" aria-hidden="true">C</span><span class="who"><strong>Cash</strong><span class="meta">Cash</span></span><span></span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="overlay overlay--dialog">
+        <div class="dialog" role="alertdialog" aria-modal="false" aria-labelledby="dl1" aria-describedby="dl1d">
+          <h3 id="dl1">Delete this transaction?</h3>
+          <p id="dl1d">Example Kitchen, −₹500.00 on 3 Dec. Your Example Bank balance goes back up by ₹500.00. This is kept in the audit history.</p>
+          <div class="actions"><button class="btn btn--secondary btn--compact" type="button">Cancel</button><button class="btn btn--danger-fill btn--compact" type="button">Delete transaction</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Security -->
+  <section class="spec" aria-labelledby="s-sec">
+    <header><h2 id="s-sec">PIN, recovery key and privacy cover</h2><p>The 6-digit PIN never shows its digits. Lockout waits, it never wipes. The privacy cover shows no figures.</p></header>
+    <div class="spec-grid">
+      <div class="stage pin">
+        <h3>Enter your PIN</h3>
+        <div class="pin-dots" role="img" aria-label="2 of 6 digits entered"><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span></div>
+        <div class="keys">
+          <button class="key" type="button">1</button><button class="key" type="button">2</button><button class="key" type="button">3</button>
+          <button class="key" type="button">4</button><button class="key" type="button">5</button><button class="key" type="button">6</button>
+          <button class="key" type="button">7</button><button class="key" type="button">8</button><button class="key" type="button">9</button>
+          <span></span><button class="key" type="button">0</button><button class="key key--ghost" type="button" aria-label="Delete digit"><svg class="i"><use href="#i-back"/></svg></button>
+        </div>
+      </div>
+      <div class="stack">
+        <h3>Your recovery key</h3>
+        <p class="cap">Example layout. Write it down and keep it somewhere safe; without it a forgotten PIN cannot be recovered.</p>
+        <div class="recovery" role="img" aria-label="Example recovery key layout, eight groups of four"><span>xxxx</span><span>xxxx</span><span>xxxx</span><span>xxxx</span><span>xxxx</span><span>xxxx</span><span>xxxx</span><span>xxxx</span></div>
+        <div class="banner banner--warn"><svg class="i i--sm"><use href="#i-clock"/></svg><p>Too many attempts. Try again in 30 seconds.</p></div>
+      </div>
+      <div class="privacy" role="img" aria-label="Privacy cover: app mark and the word Locked"><span class="mark"><svg class="i"><use href="#i-lock"/></svg></span><p>Locked</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll('[data-mode-set]');
+    function sync() { var cur = root.dataset.mode || 'system'; buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.modeSet === cur)); }); }
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = b.dataset.modeSet;
+        if (m === 'system') { delete root.dataset.mode; try { localStorage.removeItem('pfm-mode'); } catch (e) {} }
+        else { root.dataset.mode = m; try { localStorage.setItem('pfm-mode', m); } catch (e) {} }
+        sync();
+      });
+    });
+    sync();
+  })();
+</script>
+</body>
+</html>

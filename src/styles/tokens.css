@@ -1,0 +1,238 @@
+/* Personal Finance Manager · design tokens · source of truth for every colour, face, size, space, radius and duration.
+ * Theme: Dusk (Hallmark, app scope). Light ("Day", bone) in :root, dark ("Dusk", slate) in [data-mode="dark"].
+ * Mode: follows the system unless the user picks Light or Dark in Settings › Appearance (sets data-mode on <html>).
+ * Phase 1 maps these into Tailwind v4 with @theme inline; components never use a literal colour or font. */
+
+:root {
+  color-scheme: light;
+
+  /* Spacing (4pt base) */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --screen-pad: var(--space-md);
+  --section-gap: var(--space-xl);
+  --card-pad: var(--space-md);
+
+  /* Type: 16px base, ratio about 1.2, fixed (no fluid sizes in the app) */
+  --font-display: 'Wix Madefor Display', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Wix Madefor Text', ui-sans-serif, system-ui, sans-serif;
+  --font-key: ui-monospace, 'Roboto Mono', monospace; /* recovery key only */
+  --text-xs: 0.8125rem; /* 13 chart ticks, helper */
+  --text-sm: 0.875rem; /* 14 labels, meta, nav labels */
+  --text-base: 1rem; /* 16 body, row primary */
+  --text-md: 1.1875rem; /* 19 section titles */
+  --text-lg: 1.4375rem; /* 23 screen titles */
+  --text-xl: 1.75rem; /* 28 detail and sheet headline figures */
+  --text-figure: 2.5rem; /* 40 net worth, balance headers */
+  --text-entry: 2.75rem; /* 44 amount being typed */
+  --leading-body: 1.5;
+  --leading-title: 1.15;
+  --leading-figure: 1;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --display-weight: 500;
+  --tracking-display: -0.022em;
+  --paise-scale: 0.6em;
+
+  /* Shape */
+  --radius-card: 18px;
+  --radius-inner: 10px;
+  --radius-sheet: 24px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+
+  /* Sizes */
+  --touch: 48px;
+  --control-h: 48px;
+  --control-h-compact: 40px;
+  --row-1: 56px;
+  --row-2: 72px;
+  --topbar-h: 64px;
+  --navbar-h: 64px;
+  --fab-h: 56px;
+  --rail-w: 96px;
+  --list-max: 640px;
+  --form-max: 560px;
+
+  /* Motion: state only */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --dur-exit: 300ms;
+
+  /* Layers */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-sticky: 200;
+  --z-nav: 300;
+  --z-sheet: 400;
+  --z-dialog: 450;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* Surfaces: Day */
+  --color-paper: oklch(95.5% 0.008 75);
+  --color-paper-2: oklch(99.5% 0.003 75);
+  --color-paper-3: oklch(92% 0.01 75);
+  --color-ink: oklch(21% 0.016 268);
+  --color-ink-2: oklch(32% 0.018 266);
+  --color-muted: oklch(47% 0.016 265);
+  --color-rule: oklch(87.5% 0.009 75);
+  --color-field-edge: oklch(62% 0.014 265);
+  --color-light: oklch(99.5% 0.003 75);
+
+  /* Signal one, periwinkle: primary action, selected, done, focus, success, info */
+  --color-accent: oklch(77% 0.1 274);
+  --color-accent-hi: oklch(81% 0.09 274);
+  --color-accent-ink: oklch(19% 0.035 274);
+  --color-accent-text: oklch(44% 0.13 274);
+  --color-accent-tint: oklch(91% 0.038 274);
+  --color-focus: oklch(44% 0.13 274);
+
+  /* Signal two, apricot: owed, due, pending, blocked, warning */
+  --color-owed: oklch(83% 0.095 62);
+  --color-owed-ink: oklch(24% 0.04 62);
+  --color-owed-text: oklch(50% 0.11 55);
+  --color-owed-tint: oklch(93% 0.035 70);
+
+  /* Financial meaning (always paired with a sign or glyph, never colour alone) */
+  --color-income: oklch(46% 0.09 160);
+  --color-expense: var(--color-ink);
+  --color-transfer: var(--color-muted);
+  --color-investment: oklch(48% 0.11 330);
+
+  /* Error: validation, destructive, budget exceeded. Never used for an ordinary debit. */
+  --color-error: oklch(50% 0.15 28);
+  --color-error-tint: oklch(93% 0.03 28);
+  --color-error-ink: oklch(99.5% 0.003 75);
+
+  /* Overlays and elevation */
+  --color-scrim: oklch(10% 0.022 268 / 0.55);
+  --shadow-raised: 0 1px 2px oklch(20% 0.01 268 / 0.08);
+  --shadow-sheet: 0 -1px 0 var(--color-rule);
+  --glass: oklch(99.5% 0.003 75 / 0.92);
+  --glass-blur: 0px;
+  --glass-hi: inset 0 1px 0 var(--color-rule);
+  --edge-lit: inset 0 1px 0 oklch(100% 0 0 / 0.3);
+  --shadow-fab: 0 6px 16px -6px oklch(20% 0.03 274 / 0.35);
+  --color-on-ink-hover: oklch(100% 0 0 / 0.08);
+
+  /* Category palette: the only colours a user can give a category (equal L and C, 10 hues) */
+  --cat-1: oklch(52% 0.11 28);
+  --cat-2: oklch(52% 0.1 62);
+  --cat-3: oklch(52% 0.1 95);
+  --cat-4: oklch(52% 0.1 140);
+  --cat-5: oklch(52% 0.09 175);
+  --cat-6: oklch(52% 0.09 215);
+  --cat-7: oklch(52% 0.11 250);
+  --cat-8: oklch(52% 0.12 285);
+  --cat-9: oklch(52% 0.11 320);
+  --cat-10: oklch(52% 0.03 265);
+}
+
+[data-mode='dark'] {
+  color-scheme: dark;
+  --color-paper: oklch(17.5% 0.014 268);
+  --color-paper-2: oklch(21% 0.016 268);
+  --color-paper-3: oklch(25% 0.017 268);
+  --color-ink: oklch(96% 0.006 75);
+  --color-ink-2: oklch(85% 0.01 262);
+  --color-muted: oklch(72% 0.016 262);
+  --color-rule: oklch(30% 0.016 266);
+  --color-field-edge: oklch(52% 0.016 264);
+  --color-light: oklch(96% 0.006 75);
+  --color-accent: oklch(77% 0.1 274);
+  --color-accent-hi: oklch(84% 0.085 274);
+  --color-accent-ink: oklch(19% 0.035 274);
+  --color-accent-text: oklch(84% 0.085 274);
+  --color-accent-tint: oklch(30% 0.045 274);
+  --color-focus: oklch(80% 0.1 274);
+  --color-owed: oklch(83% 0.095 62);
+  --color-owed-ink: oklch(24% 0.04 62);
+  --color-owed-text: oklch(83% 0.095 62);
+  --color-owed-tint: oklch(28% 0.035 62);
+  --color-income: oklch(80% 0.07 160);
+  --color-investment: oklch(76% 0.09 330);
+  --color-error: oklch(72% 0.13 28);
+  --color-error-tint: oklch(28% 0.05 28);
+  --color-error-ink: oklch(19% 0.035 28);
+  --color-scrim: oklch(8% 0.02 268 / 0.65);
+  --shadow-raised: none;
+  --shadow-sheet: inset 0 1px 0 oklch(100% 0 0 / 0.08);
+  --glass: oklch(22% 0.018 268 / 0.72);
+  --glass-blur: 22px;
+  --glass-hi: inset 0 1px 0 oklch(100% 0 0 / 0.1);
+  --shadow-fab: none;
+  --color-on-ink-hover: oklch(20% 0.03 274 / 0.08);
+  --cat-1: oklch(76% 0.09 28);
+  --cat-2: oklch(76% 0.09 62);
+  --cat-3: oklch(76% 0.09 95);
+  --cat-4: oklch(76% 0.09 140);
+  --cat-5: oklch(76% 0.08 175);
+  --cat-6: oklch(76% 0.08 215);
+  --cat-7: oklch(76% 0.09 250);
+  --cat-8: oklch(76% 0.09 285);
+  --cat-9: oklch(76% 0.09 320);
+  --cat-10: oklch(76% 0.02 265);
+}
+
+/* Follow the system when no explicit mode is set (keep in step with the block above) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    color-scheme: dark;
+    --color-paper: oklch(17.5% 0.014 268);
+    --color-paper-2: oklch(21% 0.016 268);
+    --color-paper-3: oklch(25% 0.017 268);
+    --color-ink: oklch(96% 0.006 75);
+    --color-ink-2: oklch(85% 0.01 262);
+    --color-muted: oklch(72% 0.016 262);
+    --color-rule: oklch(30% 0.016 266);
+    --color-field-edge: oklch(52% 0.016 264);
+    --color-light: oklch(96% 0.006 75);
+    --color-accent-hi: oklch(84% 0.085 274);
+    --color-accent-text: oklch(84% 0.085 274);
+    --color-accent-tint: oklch(30% 0.045 274);
+    --color-focus: oklch(80% 0.1 274);
+    --color-owed-text: oklch(83% 0.095 62);
+    --color-owed-tint: oklch(28% 0.035 62);
+    --color-income: oklch(80% 0.07 160);
+    --color-investment: oklch(76% 0.09 330);
+    --color-error: oklch(72% 0.13 28);
+    --color-error-tint: oklch(28% 0.05 28);
+    --color-error-ink: oklch(19% 0.035 28);
+    --color-scrim: oklch(8% 0.02 268 / 0.65);
+    --shadow-raised: none;
+    --shadow-sheet: inset 0 1px 0 oklch(100% 0 0 / 0.08);
+    --glass: oklch(22% 0.018 268 / 0.72);
+    --glass-blur: 22px;
+    --glass-hi: inset 0 1px 0 oklch(100% 0 0 / 0.1);
+    --shadow-fab: none;
+    --color-on-ink-hover: oklch(20% 0.03 274 / 0.08);
+    --cat-1: oklch(76% 0.09 28);
+    --cat-2: oklch(76% 0.09 62);
+    --cat-3: oklch(76% 0.09 95);
+    --cat-4: oklch(76% 0.09 140);
+    --cat-5: oklch(76% 0.08 175);
+    --cat-6: oklch(76% 0.08 215);
+    --cat-7: oklch(76% 0.09 250);
+    --cat-8: oklch(76% 0.09 285);
+    --cat-9: oklch(76% 0.09 320);
+    --cat-10: oklch(76% 0.02 265);
+  }
+}
+
+@media (min-width: 600px) {
+  :root {
+    --screen-pad: var(--space-lg);
+  }
+}
