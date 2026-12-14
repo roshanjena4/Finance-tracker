@@ -58,10 +58,16 @@ describe('AppShell', () => {
     expect(await service.status()).toMatchObject({ kind: 'locked' });
   });
 
-  it('says plainly when a destination is not built yet', () => {
+  it('lists every report on the Reports tab', () => {
     renderAt('/reports');
-    expect(
-      screen.getByRole('heading', { name: 'Analytics, monthly reports and exports are not built yet' }),
-    ).toBeInTheDocument();
+    for (const name of [
+      'Monthly report',
+      'Analytics',
+      'Compare months',
+      'Net worth history',
+      'Budgets',
+      'Export',
+    ])
+      expect(screen.getByRole('link', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
   });
 });

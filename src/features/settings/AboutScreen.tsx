@@ -3,7 +3,14 @@ const VERSION = import.meta.env.VITE_APP_VERSION ?? '0.1.0';
 const CREDITS: readonly { name: string; detail: string }[] = [
   { name: 'Skiper UI', detail: 'Theme transition and toggle, adapted from free components (skiper-ui.com)' },
   { name: 'Lucide', detail: 'Icons, ISC licence (lucide.dev)' },
-  { name: 'Wix Madefor', detail: 'Display and Text typefaces, SIL Open Font Licence' },
+  {
+    name: 'Wix Madefor',
+    detail: 'Display and Text typefaces, SIL Open Font Licence (also embedded in PDF exports)',
+  },
+  {
+    name: 'Recharts, jsPDF, jspdf-autotable, write-excel-file',
+    detail: 'Charts and report exports, MIT licence',
+  },
 ];
 
 export function AboutScreen() {

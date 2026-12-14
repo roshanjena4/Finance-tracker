@@ -160,6 +160,16 @@ A category budget includes its subcategories; a subcategory budget only its own.
 
 **Recurring entries** are not transactions until confirmed. Pending entries have no journal entry, so they never change balances, income, expenses, net worth or budgets (§13). Confirming posts an ordinary transaction (the rule's template, or the person's edited version) dated on the entry's due date, using the same posting rules as any other transaction. Skipping posts nothing.
 
+## 4e. Reports and net worth history (Phase 8)
+
+Decisions of 14 December 2026:
+
+- **Savings** = income − expenses for the period. **Savings %** = savings ÷ income, shown only when there was income. Income is salary, interest, dividends and cashback (ledger income, excluding `income:investment-gains`). Realised gains are reported beside it and never counted in income or savings. Transfers, card bill payments, investment purchases, sales and withdrawals are not income or expenses.
+- **Expenses** in reports use the budget rule (§4d): what the person bears. The category, account and payment-method breakdowns all add up to the ledger's expense total (tested).
+- **Balance sheet at a date** = bank + cash + investments and assets + money owed to you + other assets − (cards owed + other liabilities). Investments are each holding's ledger balance at that date; stocks and funds instead use units at that date × the latest price entered on or before it. Physical metal, deposits, PPF/EPF, loans given and other assets stay at cost. It always equals the net worth NetWorthService reports (tested).
+- **Net worth history** uses each month's last day (today for the current month), recalculated from the ledger every time. No snapshot table is stored: MASTER_REQUIREMENTS §17 lists `monthly_snapshots` in an initial logical model only, and a calculated history can never drift from the ledger. If reports become slow years from now, a cache can be added without changing any figure.
+- **Never counted:** credit limits (available credit is limit − owed, shown separately), pending recurring entries, and IPO blocked money as a holding (it stays inside the bank balance until allotment).
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.
@@ -177,4 +187,3 @@ All figures come from `AccountBalanceService`, which reads the ledger. No figure
 
 | Phase | Adds |
 | --- | --- |
-| 8 | Monthly snapshots for reports and net worth history (derived from the ledger, never a second source of truth) |

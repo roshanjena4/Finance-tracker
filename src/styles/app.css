@@ -43,6 +43,9 @@
   --color-scrim: var(--color-scrim);
   --color-light: var(--color-light);
   --color-snackbar-action: var(--color-snackbar-action);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
+  --color-chart-line: var(--chart-line);
   --color-cat-1: var(--cat-1);
   --color-cat-2: var(--cat-2);
   --color-cat-3: var(--cat-3);

@@ -1,6 +1,7 @@
 import type { SqlDriver } from '@/infrastructure/database/driver';
 import type { FileStore } from '@/infrastructure/storage/file-store';
 import type { DatabaseKeyStore } from './database-key-store';
+import type { FileExportPort } from './file-export';
 import type { NotificationPort } from './notifications';
 
 /**
@@ -13,6 +14,7 @@ export interface Platform {
   keyStore: DatabaseKeyStore;
   files: FileStore;
   notifications: NotificationPort;
+  exports: FileExportPort;
   /** True when a database file already exists on this device. */
   databaseExists(): Promise<boolean>;
   /** Opens the database with the stored key. */

@@ -114,6 +114,10 @@ export class SecurityService {
     return this.platform.notifications;
   }
 
+  get exports(): Platform['exports'] {
+    return this.platform.exports;
+  }
+
   /** The open database, available only while unlocked. */
   get database(): SqlDriver {
     if (!this.driver || !this.unlocked) throw new SecurityError('The app is locked.');

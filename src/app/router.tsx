@@ -36,6 +36,7 @@ import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { TransactionsScreen } from '@/features/transactions/TransactionsScreen';
 
 const meta = (title: string, back = false): RouteMeta => ({ title, back });
+// Report screens (charts, exports) load on first visit, keeping app start-up light.
 
 export const routes: RouteObject[] = [
   {
@@ -69,6 +70,35 @@ export const routes: RouteObject[] = [
       { path: 'investments/:id', element: <InvestmentDetailScreen />, handle: meta('Investment', true) },
       { path: 'investments/:id/event', element: <EventFormScreen />, handle: meta('Record', true) },
       { path: 'reports', element: <ReportsScreen />, handle: meta('Reports') },
+      {
+        path: 'reports/month',
+        lazy: async () => ({
+          Component: (await import('@/features/reports/MonthlyReportScreen')).MonthlyReportScreen,
+        }),
+        handle: meta('Monthly report', true),
+      },
+      {
+        path: 'reports/analytics',
+        lazy: async () => ({
+          Component: (await import('@/features/reports/AnalyticsScreen')).AnalyticsScreen,
+        }),
+        handle: meta('Analytics', true),
+      },
+      {
+        path: 'reports/compare',
+        lazy: async () => ({ Component: (await import('@/features/reports/CompareScreen')).CompareScreen }),
+        handle: meta('Compare months', true),
+      },
+      {
+        path: 'reports/net-worth',
+        lazy: async () => ({ Component: (await import('@/features/reports/NetWorthScreen')).NetWorthScreen }),
+        handle: meta('Net worth', true),
+      },
+      {
+        path: 'reports/export',
+        lazy: async () => ({ Component: (await import('@/features/reports/ExportScreen')).ExportScreen }),
+        handle: meta('Export', true),
+      },
       { path: 'reports/budgets', element: <BudgetsScreen />, handle: meta('Budgets', true) },
       { path: 'reports/budgets/edit', element: <BudgetFormScreen />, handle: meta('Set budgets', true) },
       { path: 'settings', element: <SettingsScreen />, handle: meta('Settings', true) },

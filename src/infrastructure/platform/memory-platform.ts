@@ -3,6 +3,7 @@ import type { SqlDriver, SqlExecutor } from '@/infrastructure/database/driver';
 import { SqlJsDriver } from '@/infrastructure/database/sqljs-driver';
 import { MemoryFileStore } from '@/infrastructure/storage/file-store';
 import { MemoryDatabaseKeyStore } from './database-key-store';
+import { BrowserFileExport } from './file-export';
 import { MemoryNotifications } from './notifications';
 import type { Platform } from './platform';
 
@@ -26,9 +27,11 @@ class ReopenableDriver implements SqlDriver {
 /**
  * In-memory platform for tests and the browser development build. Not encrypted, not persisted.
  */
-export function createMemoryPlatform(
-  SQL: SqlJsStatic,
-): Platform & { keyStore: MemoryDatabaseKeyStore; notifications: MemoryNotifications } {
+export function createMemoryPlatform(SQL: SqlJsStatic): Platform & {
+  keyStore: MemoryDatabaseKeyStore;
+  notifications: MemoryNotifications;
+  exports: BrowserFileExport;
+} {
   const keyStore = new MemoryDatabaseKeyStore();
   let inner: SqlJsDriver | null = null;
   return {
@@ -36,6 +39,7 @@ export function createMemoryPlatform(
     keyStore,
     files: new MemoryFileStore(),
     notifications: new MemoryNotifications(),
+    exports: new BrowserFileExport(),
     databaseExists: () => Promise.resolve(inner !== null),
     openDatabase: async () => {
       if (!(await keyStore.hasKey())) throw new Error('The database key is not available.');

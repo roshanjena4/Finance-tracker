@@ -82,6 +82,7 @@ The PIN verifier is separate from the database key (MASTER_REQUIREMENTS §18). K
 - **A production build outside Android:** refuses to start (`UnsupportedPlatformError`).
 - **Release AndroidManifest:** no `INTERNET` permission, `allowBackup=false`, backup and data-extraction rules that exclude everything, cleartext traffic disallowed. WebView debugging is off in `capacitor.config.ts`.
 - **Clipboard:** the recovery key is never copied to it, because other apps can read it.
+- **Exports (Phase 8):** PDF, Excel and CSV files are the only plaintext that ever leaves the app. Each needs an explicit tap and a confirmation that says the file is not encrypted. Files are built on the phone (no network), written to the cache folder only long enough to hand to the Android share sheet, and that folder is cleared before every export and on every unlock. CSV text that a spreadsheet would run as a formula is neutralised.
 - **Notifications and logs:** they carry no figures, names, PINs or keys. Notification text is fixed in `src/domain/reminders/notifications.ts` ("A card payment is due in 3 days."); even a reminder's own title stays inside the app. Tests check that no amount, account, merchant or reminder title reaches a notification. Audit details hold only event types and counters.
 
 ## 5. Not part of this phase
@@ -103,3 +104,4 @@ Each item has to be confirmed on a real Android phone (Android 7 or later; ideal
 8. PBKDF2 at 600,000 iterations takes about 1 second or less on a mid-range phone. If it's much slower, lower it in a new migration-safe way: the iteration count is stored per verifier.
 9. Encrypted attachments write and read through `@capacitor/filesystem` in `Directory.Data`.
 10. Notifications (Phase 7): turning on Allow notifications shows Android 13+'s permission prompt; scheduled notifications appear at 9:00 with generic text only, survive a reboot, and nothing appears when notifications are off or blocked. The plugin is asked for inexact alarms, so it never opens the "Alarms & reminders" settings screen.
+11. Exports (Phase 8): after the warning, the share sheet opens with the file; it can be saved to Files or sent; the temporary copy in the cache folder is gone after the next export and after unlocking. PDFs show ₹ and Indian grouping correctly.

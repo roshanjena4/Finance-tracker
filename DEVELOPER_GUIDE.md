@@ -50,12 +50,13 @@ src/
     ui/skiper/    Adapted Skiper UI components (theme transition, theme toggle icon)
   features/       One folder per module; screens and feature-only components
   domain/         Rules independent of React: money/, security/, accounting/, transactions/, cards/, investments/,
-                  budgets/, recurring/, reminders/
+                  budgets/, recurring/, reminders/, reporting/
   services/       Workflows: SecurityService, AttachmentService, AccountingService,
                   AccountBalanceService, AccountService, CategoryService,
                   PaymentMethodService, TransactionService, CreditCardService,
                   InvestmentService, IpoService, PeopleService, NetWorthService,
-                  BudgetService, RecurringService, ReminderService, NotificationService, theme mode
+                  BudgetService, RecurringService, ReminderService, NotificationService,
+                  ReportService, ExportService, theme mode
   app/data/       FinanceProvider (services while unlocked), useLoad (reloads after changes) and
                   BackgroundWork (creates due recurring entries on unlock; after each change
                   notifies budget crossings and reschedules device notifications)

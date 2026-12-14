@@ -4,7 +4,8 @@ import { useFinance } from './finance-context';
 
 /**
  * Work that follows the data rather than a screen, run while the app is unlocked:
- * - on unlock, creates pending entries for recurring rules that have fallen due (§13);
+ * - on unlock, creates pending entries for recurring rules that have fallen due (§13) and removes
+ *   any export left in the temporary folder;
  * - after any change, notifies budget crossings once and reschedules device notifications.
  * Failures are logged by name only and never block the app; the next change retries.
  */
@@ -15,6 +16,7 @@ export function BackgroundWork() {
   useEffect(() => {
     if (generated.current) return;
     generated.current = true;
+    services.exports.clearTemporary().catch(() => undefined);
     services.recurring.generate(todayLocal()).then(
       (created) => {
         if (created > 0) changed();

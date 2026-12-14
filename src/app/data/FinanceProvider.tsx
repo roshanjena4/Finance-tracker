@@ -5,6 +5,7 @@ import { AccountService } from '@/services/account-service';
 import { BudgetService } from '@/services/budget-service';
 import { CategoryService } from '@/services/category-service';
 import { CreditCardService } from '@/services/credit-card-service';
+import { ExportService } from '@/services/export-service';
 import { InvestmentService } from '@/services/investment-service';
 import { IpoService } from '@/services/ipo-service';
 import { NetWorthService } from '@/services/net-worth-service';
@@ -12,6 +13,7 @@ import { NotificationService } from '@/services/notification-service';
 import { PeopleService } from '@/services/people-service';
 import { PaymentMethodService } from '@/services/payment-method-service';
 import { RecurringService } from '@/services/recurring-service';
+import { ReportService } from '@/services/report-service';
 import { ReminderService } from '@/services/reminder-service';
 import { TransactionService } from '@/services/transaction-service';
 import { BackgroundWork } from './BackgroundWork';
@@ -44,6 +46,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       recurring: new RecurringService(db, files),
       reminders: new ReminderService(db),
       notifications: new NotificationService(db, files, service.notifications),
+      reports: new ReportService(db, files),
+      exports: new ExportService(service.exports),
     };
   }, [service]);
   const value = useMemo<FinanceContextValue>(

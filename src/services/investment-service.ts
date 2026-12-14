@@ -549,6 +549,29 @@ export class InvestmentService {
     };
   }
 
+  /**
+   * Every holding as it stood at the end of `asOf`: its book value from the ledger, units from its
+   * events, and, for stocks and funds, the latest price entered on or before that date (product
+   * decision, 14 December 2026). Holdings with nothing left on that date are left out.
+   */
+  async holdingsAsOf(
+    asOf: string,
+  ): Promise<{ investment: InvestmentRecord; book: number; value: number; unrealized: number }[]> {
+    const repo = new InvestmentRepository(this.db);
+    const ledger = new LedgerRepository(this.db);
+    const out: { investment: InvestmentRecord; book: number; value: number; unrealized: number }[] = [];
+    for (const inv of await repo.list()) {
+      if (inv.openedOn > asOf) continue;
+      const book = naturalBalance('asset', await ledger.rawBalance(inv.ledgerAccountId, asOf));
+      const totals = await repo.eventTotals(inv.id, asOf);
+      if (book === 0 && totals.unitsMilli === 0) continue;
+      const price = isMarketValued(inv.type) ? await repo.latestValuation(inv.id, asOf) : null;
+      const value = price && totals.unitsMilli > 0 ? marketValue(totals.unitsMilli, price.priceE4) : book;
+      out.push({ investment: inv, book, value, unrealized: value - book });
+    }
+    return out;
+  }
+
   async holding(id: number): Promise<Holding> {
     return this.holdingFor(this.db, await this.investment(this.db, id));
   }

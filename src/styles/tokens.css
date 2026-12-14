@@ -140,6 +140,10 @@
   --cat-8: oklch(52% 0.12 285);
   --cat-9: oklch(52% 0.11 320);
   --cat-10: oklch(52% 0.03 265);
+  /* Chart series (validated with the dataviz palette checks, 14 Dec 2026): income, expenses, net worth line. */
+  --chart-income: oklch(52% 0.12 172);
+  --chart-expense: oklch(52% 0.15 285);
+  --chart-line: oklch(50% 0.13 274);
 }
 
 [data-mode='dark'] {
@@ -187,6 +191,9 @@
   --cat-8: oklch(76% 0.09 285);
   --cat-9: oklch(76% 0.09 320);
   --cat-10: oklch(76% 0.02 265);
+  --chart-income: oklch(68% 0.12 172);
+  --chart-expense: oklch(68% 0.15 285);
+  --chart-line: oklch(70% 0.12 274);
 }
 
 /* Follow the system when no explicit mode is set (keep in step with the block above) */
@@ -232,6 +239,9 @@
     --cat-8: oklch(76% 0.09 285);
     --cat-9: oklch(76% 0.09 320);
     --cat-10: oklch(76% 0.02 265);
+    --chart-income: oklch(68% 0.12 172);
+    --chart-expense: oklch(68% 0.15 285);
+    --chart-line: oklch(70% 0.12 274);
   }
 }
 

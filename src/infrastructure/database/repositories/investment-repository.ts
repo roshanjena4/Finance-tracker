@@ -241,6 +241,7 @@ export class InvestmentRepository {
   /** Totals from the investment's active events. */
   async eventTotals(
     id: number,
+    asOf?: string,
   ): Promise<{ unitsMilli: number; realized: number; income: number; invested: number; charges: number }> {
     const [row] = await this.db.query(
       `SELECT
@@ -250,8 +251,8 @@ export class InvestmentRepository {
          COALESCE(SUM(CASE WHEN investment_action IN ('interest_paid', 'interest_credited', 'dividend') THEN amount_paise ELSE 0 END), 0) AS income,
          COALESCE(SUM(CASE WHEN investment_action IN ('buy', 'opening', 'salary_contribution') THEN amount_paise ELSE 0 END), 0) AS invested,
          COALESCE(SUM(CASE WHEN investment_action = 'charge' THEN amount_paise ELSE 0 END), 0) AS charges
-       FROM transactions WHERE investment_id = ? AND status = 'active'`,
-      [id],
+       FROM transactions WHERE investment_id = ? AND status = 'active' AND (? IS NULL OR transaction_date <= ?)`,
+      [id, asOf ?? null, asOf ?? null],
     );
     if (!row) return { unitsMilli: 0, realized: 0, income: 0, invested: 0, charges: 0 };
     return {
@@ -273,10 +274,12 @@ export class InvestmentRepository {
     );
   }
 
-  async latestValuation(id: number): Promise<{ date: string; priceE4: number } | null> {
+  /** The latest price entered on or before `asOf` (or ever, without it). */
+  async latestValuation(id: number, asOf?: string): Promise<{ date: string; priceE4: number } | null> {
     const [row] = await this.db.query(
-      'SELECT valued_on, price_e4 FROM investment_valuations WHERE investment_id = ? ORDER BY valued_on DESC LIMIT 1',
-      [id],
+      `SELECT valued_on, price_e4 FROM investment_valuations
+       WHERE investment_id = ? AND (? IS NULL OR valued_on <= ?) ORDER BY valued_on DESC LIMIT 1`,
+      [id, asOf ?? null, asOf ?? null],
     );
     return row ? { date: readString(row, 'valued_on'), priceE4: readInteger(row, 'price_e4') } : null;
   }

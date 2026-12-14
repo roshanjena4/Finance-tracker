@@ -20,9 +20,12 @@ export class NetWorthService {
     asOf?: LedgerDate,
   ): Promise<{ assets: number; liabilities: number; netWorth: number; unrealized: number }> {
     const ledger = await new AccountBalanceService(this.db).netWorth(asOf);
-    // Market prices are only known for today; historical net worth stays at book value.
+    // A past date uses the latest price entered on or before it (product decision, 14 December 2026).
+    const investments = new InvestmentService(this.db, this.files);
     const unrealized =
-      asOf === undefined ? (await new InvestmentService(this.db, this.files).portfolio()).unrealized : 0;
+      asOf === undefined
+        ? (await investments.portfolio()).unrealized
+        : (await investments.holdingsAsOf(asOf)).reduce((sum, h) => sum + h.unrealized, 0);
     const assets = ledger.assets + unrealized;
     return { assets, liabilities: ledger.liabilities, netWorth: assets - ledger.liabilities, unrealized };
   }
