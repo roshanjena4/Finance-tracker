@@ -30,6 +30,7 @@ import { NotFoundScreen } from '@/features/NotFoundScreen';
 import { ReportsScreen } from '@/features/reports/ReportsScreen';
 import { AboutScreen } from '@/features/settings/AboutScreen';
 import { AppearanceScreen } from '@/features/settings/AppearanceScreen';
+import { BackupScreen } from '@/features/settings/BackupScreen';
 import { ChangePinScreen } from '@/features/settings/ChangePinScreen';
 import { SecurityScreen } from '@/features/settings/SecurityScreen';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
@@ -132,6 +133,7 @@ export const routes: RouteObject[] = [
       { path: 'settings/reminders', element: <RemindersScreen />, handle: meta('Reminders', true) },
       { path: 'settings/reminders/new', element: <ReminderFormScreen />, handle: meta('New reminder', true) },
       { path: 'settings/reminders/:id', element: <ReminderFormScreen />, handle: meta('Reminder', true) },
+      { path: 'settings/backup', element: <BackupScreen />, handle: meta('Backup & restore', true) },
       { path: 'settings/security', element: <SecurityScreen />, handle: meta('Security', true) },
       {
         path: 'settings/security/change-pin',

@@ -2,7 +2,7 @@
 
 An offline personal finance app for Android. All data stays on the phone in encrypted storage; there is no server, no cloud sync and no bank connection.
 
-Status: **Phase 8 (dashboard, reports and exports) complete.** Bank, cash and credit card accounts; income, expenses, transfers, refunds, shared expenses and receipts; card statements, payments, EMIs and rewards; stocks, mutual funds, gold and silver, FDs, RDs, PPF, EPF, loans given, other assets and IPO applications, all on the encrypted ledger. Budgets, recurring entries and reminders. A dashboard with net worth, the month's savings and what is coming up; monthly reports, analytics, month comparison and net worth history; PDF, Excel and CSV exports made on the phone and handed to the share sheet. Backup and restore come in Phase 9. Phase 2's encryption, Phase 7's notifications and Phase 8's share sheet still await on-device verification.
+Status: **Phase 9 (backup and restore) complete.** Bank, cash and credit card accounts; income, expenses, transfers, refunds, shared expenses and receipts; card statements, payments, EMIs and rewards; investments, gold and silver, deposits, PPF/EPF, loans given, other assets and IPOs, all on the encrypted ledger. Budgets, recurring entries and reminders. Dashboard, reports and PDF/Excel/CSV exports. Encrypted backups saved anywhere through the share sheet, restored on this phone or, with the recovery key, on a new one; every restore is all-or-nothing and can be undone. Next: quality assurance and release (Phase 10). On-device checks are listed in docs/SECURITY_ARCHITECTURE.md §6.
 
 In a browser (`npm run dev`) the app uses an unencrypted in-memory database for development and says so on every screen; nothing is saved.
 

@@ -2,6 +2,7 @@ import {
   Bell,
   ChevronRight,
   CreditCard,
+  DatabaseBackup,
   Info,
   Palette,
   Repeat,
@@ -44,6 +45,12 @@ const LINKS: readonly SettingsLink[] = [
     label: 'Security',
     detail: 'PIN, automatic lock and encryption',
     icon: ShieldCheck,
+  },
+  {
+    to: '/settings/backup',
+    label: 'Backup & restore',
+    detail: 'Encrypted backup file, restore and history',
+    icon: DatabaseBackup,
   },
   {
     to: '/settings/appearance',

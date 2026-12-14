@@ -14,7 +14,7 @@ export async function createTestSecurity(options: SecurityServiceOptions = {}) {
 /** Set up, recovery key confirmed, unlocked. */
 export async function createUnlockedSecurity() {
   const { service, platform } = await createTestSecurity();
-  await service.setUp(TEST_PIN);
+  const { recoveryKeyGroups } = await service.setUp(TEST_PIN);
   await service.confirmRecoveryKeySaved();
-  return { service, platform };
+  return { service, platform, recoveryKey: recoveryKeyGroups.join('') };
 }

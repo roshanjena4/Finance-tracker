@@ -56,7 +56,7 @@ src/
                   PaymentMethodService, TransactionService, CreditCardService,
                   InvestmentService, IpoService, PeopleService, NetWorthService,
                   BudgetService, RecurringService, ReminderService, NotificationService,
-                  ReportService, ExportService, theme mode
+                  ReportService, ExportService, BackupService, theme mode
   app/data/       FinanceProvider (services while unlocked), useLoad (reloads after changes) and
                   BackgroundWork (creates due recurring entries on unlock; after each change
                   notifies budget crossings and reschedules device notifications)
@@ -65,6 +65,7 @@ src/
     crypto/       WebCrypto: AES-256-GCM, PBKDF2, HKDF, recovery key, key escrow
     database/     Driver interface, SQLCipher and sql.js drivers, migrations, repositories
     storage/      Private file stores (Capacitor and in-memory)
+    backup/       The encrypted backup file format (.pfmbackup)
     platform/     Android vs development platform; database key store
   store/          Redux: UI state only
   hooks/          Shared hooks

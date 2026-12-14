@@ -20,6 +20,14 @@ export class AttachmentRepository {
     );
   }
 
+  /** Every attachment's file name (for backups and clean-up after a restore). */
+  async storageNames(): Promise<{ id: string; storageName: string }[]> {
+    return (await this.db.query('SELECT id, storage_name FROM attachments ORDER BY id')).map((r) => ({
+      id: readString(r, 'id'),
+      storageName: readString(r, 'storage_name'),
+    }));
+  }
+
   async get(id: string): Promise<AttachmentRecord | null> {
     const [row] = await this.db.query(
       'SELECT id, storage_name, mime_type, byte_size, sha256, created_at FROM attachments WHERE id = ?',

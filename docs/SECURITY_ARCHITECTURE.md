@@ -85,9 +85,27 @@ The PIN verifier is separate from the database key (MASTER_REQUIREMENTS §18). K
 - **Exports (Phase 8):** PDF, Excel and CSV files are the only plaintext that ever leaves the app. Each needs an explicit tap and a confirmation that says the file is not encrypted. Files are built on the phone (no network), written to the cache folder only long enough to hand to the Android share sheet, and that folder is cleared before every export and on every unlock. CSV text that a spreadsheet would run as a formula is neutralised.
 - **Notifications and logs:** they carry no figures, names, PINs or keys. Notification text is fixed in `src/domain/reminders/notifications.ts` ("A card payment is due in 3 days."); even a reminder's own title stays inside the app. Tests check that no amount, account, merchant or reminder title reaches a notification. Audit details hold only event types and counters.
 
-## 5. Not part of this phase
+## 5. Backups (Phase 9)
 
-- **Backup files** (Phase 9). Each backup will carry the encrypted database, the encrypted attachments and the key escrow. Restoring on a new phone will need the recovery key. That flow is designed for in the escrow format, but not yet built.
+Decisions of 14 December 2026: the recovery key unlocks backups on another phone; a restore replaces all data in one step after an automatic safety copy; files leave through the Android share sheet.
+
+**File format 1** (`.pfmbackup`): a `PFM-BACKUP` line, a JSON header line, then the sealed body.
+- The header holds no financial data: format and schema versions, creation time, a random 32-byte salt, and the key escrow (the database key sealed under the recovery key, already encrypted).
+- Body = AES-256-GCM(gzip(JSON)) under HKDF-SHA256(database key, salt, "pfm-backup/v1"). The magic line and header are the associated data, so editing either fails authentication. The JSON also carries a SHA-256 of its contents, checked after opening.
+- Contents: every data table and every attachment's contents. Left out, because they belong to the phone: `schema_migrations`, `security_settings` (PIN verifier, keys), `recovery_configuration`, `audit_logs`, `backup_history`.
+
+**Which key opens a backup:**
+- On the phone that made it (or any phone with the same database key), the backup opens straight away.
+- Elsewhere, the person enters the recovery key. It opens the backup's escrow, giving the database key it was made with. After a new recovery key is issued, older backups still need the key that was in use when they were made.
+- The recovery key is never stored; it is parsed, used and wiped.
+
+**Restore guarantees:**
+- Checked before anything changes: format, schema version (a newer one is refused), authentication, digest.
+- A safety copy of the current data is written to private storage (encrypted the same way) and listed in the history. "Undo the last restore" restores it.
+- All tables are replaced in one transaction. The ledger's protective triggers are dropped and recreated from their stored SQL inside it; tables are emptied in foreign-key order; foreign keys are checked at commit. Before commit the ledger is verified (every posted entry has at least two lines and balances, the book sums to zero, required system accounts exist) along with `foreign_key_check` and `quick_check`. Any failure rolls everything back, triggers included.
+- Attachments are re-sealed under this phone's attachment key with new file names. They are deleted if the restore fails; the old files are deleted only after it commits.
+- This phone's PIN, recovery key, audit log and history are never replaced.
+- Backups from an older schema are restored column by column, then verified. A newer schema is refused.
 - **Biometric unlock:** not in the requirements, so not built.
 
 ## 6. Needs on-device verification
@@ -105,3 +123,4 @@ Each item has to be confirmed on a real Android phone (Android 7 or later; ideal
 9. Encrypted attachments write and read through `@capacitor/filesystem` in `Directory.Data`.
 10. Notifications (Phase 7): turning on Allow notifications shows Android 13+'s permission prompt; scheduled notifications appear at 9:00 with generic text only, survive a reboot, and nothing appears when notifications are off or blocked. The plugin is asked for inexact alarms, so it never opens the "Alarms & reminders" settings screen.
 11. Exports (Phase 8): after the warning, the share sheet opens with the file; it can be saved to Files or sent; the temporary copy in the cache folder is gone after the next export and after unlocking. PDFs show ₹ and Indian grouping correctly.
+12. Backups (Phase 9): a backup saved to Files, Drive and a USB drive through the share sheet; picking the file back with the system file picker (the WebView's file chooser); a restore on a second phone using the recovery key; and timing for a backup with many photo attachments (everything is held in memory while the file is made).

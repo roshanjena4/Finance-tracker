@@ -70,14 +70,20 @@ export class BrowserFileExport implements FileExportPort {
     assertPlainName(file.name);
     this.shared.push(file);
     if (typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
-      const url = URL.createObjectURL(new Blob([file.data], { type: file.mimeType }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 1000);
+      // A download is a development convenience only; if the environment can't do it, the
+      // export itself still counts as handed over.
+      try {
+        const url = URL.createObjectURL(new Blob([file.data], { type: file.mimeType }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      } catch (error) {
+        console.warn('Download not available here', error instanceof Error ? error.name : 'unknown');
+      }
     }
     return Promise.resolve(true);
   }

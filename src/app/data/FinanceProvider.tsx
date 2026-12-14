@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSecurity } from '@/app/security/security-context';
 import { AccountBalanceService } from '@/services/account-balance-service';
 import { AccountService } from '@/services/account-service';
+import { BackupService } from '@/services/backup-service';
 import { BudgetService } from '@/services/budget-service';
 import { CategoryService } from '@/services/category-service';
 import { CreditCardService } from '@/services/credit-card-service';
@@ -48,6 +49,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       notifications: new NotificationService(db, files, service.notifications),
       reports: new ReportService(db, files),
       exports: new ExportService(service.exports),
+      backups: new BackupService(db, files),
     };
   }, [service]);
   const value = useMemo<FinanceContextValue>(

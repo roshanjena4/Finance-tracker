@@ -104,6 +104,21 @@ export class AttachmentService {
     return { record, data };
   }
 
+  /**
+   * Seals restored attachment contents under this phone's attachment key and writes them under a
+   * new random name, returned for the restored record. The caller deletes the file if the restore
+   * does not commit.
+   */
+  async writeRestored(id: string, data: Bytes): Promise<string> {
+    const storageName = `${globalThis.crypto.randomUUID()}.bin`;
+    await this.files.write(storageName, await seal(await this.key(), data, this.aad(id)));
+    return storageName;
+  }
+
+  async deleteFile(storageName: string): Promise<void> {
+    await this.files.delete(storageName);
+  }
+
   async delete(id: string): Promise<void> {
     const record = await new AttachmentRepository(this.db).get(id);
     if (!record) return;

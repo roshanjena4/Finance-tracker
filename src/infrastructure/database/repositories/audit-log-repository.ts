@@ -18,7 +18,10 @@ export type AuditEventType =
   | 'ledger.entry_reversed'
   | 'ledger.entry_replaced'
   | 'attachment.stored'
-  | 'attachment.deleted';
+  | 'attachment.deleted'
+  | 'backup.created'
+  | 'backup.restored'
+  | 'backup.restore_failed';
 
 export interface AuditEntry {
   id: number;

@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { AccountBalanceService } from '@/services/account-balance-service';
 import type { AccountService } from '@/services/account-service';
+import type { BackupService } from '@/services/backup-service';
 import type { BudgetService } from '@/services/budget-service';
 import type { CategoryService } from '@/services/category-service';
 import type { CreditCardService } from '@/services/credit-card-service';
@@ -33,6 +34,7 @@ export interface FinanceServices {
   notifications: NotificationService;
   reports: ReportService;
   exports: ExportService;
+  backups: BackupService;
 }
 
 export interface FinanceContextValue {

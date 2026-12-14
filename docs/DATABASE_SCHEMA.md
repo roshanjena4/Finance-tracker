@@ -112,6 +112,7 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | 4 | credit-cards | 5 | Implemented, tested (sql.js), including an upgrade from version 3 with data |
 | 5 | investments | 6 | Implemented, tested (sql.js); rebuilds `transactions` with the same safe procedure as migration 4 |
 | 6 | budgets-recurring-reminders | 7 | Implemented, tested (sql.js); new tables only, no rebuild |
+| 7 | backup-history | 9 | Implemented, tested (sql.js) |
 
 Migration rules, as implemented:
 - **Table rebuilds** (SQLite cannot change constraints in place) set `rebuildsTables: true`. The migrator then follows SQLite's documented procedure: `PRAGMA foreign_keys = OFF` outside the transaction, then create the new table, copy, drop, rename, and recreate the indexes. `PRAGMA foreign_key_check` must return nothing before commit, and foreign keys are switched back on afterwards, even on failure. Triggers that refer to a rebuilt table are dropped and recreated from their original text.
@@ -587,6 +588,26 @@ A pending row holds no amounts and has no journal entry: it is not a transaction
 ### app_settings key
 
 `notifications`: JSON with `enabled`, `cardDue`, `cardDaysBefore` (0–30), `recurring`, `budgets`, `reminders`. Read defensively: anything missing or invalid falls back to the defaults (all kinds on, notifications off until the person allows them).
+
+## Phase 9 changes (migration 7)
+
+### backup_history
+
+One row per backup made, restore attempted, safety copy kept or restore undone on this phone. It belongs to the phone: never backed up, never replaced by a restore.
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| kind | TEXT | backup, restore, safety_copy, undo_restore |
+| status | TEXT | completed, failed |
+| file_name | TEXT NULL | ≤ 120 |
+| backup_created_at | TEXT NULL | when the backup itself was made |
+| schema_version | INTEGER NULL | |
+| size_bytes, transaction_count, attachment_count | INTEGER NULL | ≥ 0 |
+| detail | TEXT NULL | ≤ 200; a failure reason only, never figures or names |
+| created_at | TEXT | UTC |
+
+Backups and restores are described in SECURITY_ARCHITECTURE §5. In short: data tables are copied out whole; a restore replaces them in one transaction and verifies the ledger before committing. `monthly_snapshots` is not built: reports recalculate from the ledger (ACCOUNTING_CONVENTIONS §4e).
 
 ## Planned tables
 

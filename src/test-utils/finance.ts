@@ -7,7 +7,7 @@ import { createUnlockedSecurity } from './security';
 
 /** Unlocked app with two bank accounts, cash, and the default categories and payment methods. */
 export async function createFinance() {
-  const { service, platform } = await createUnlockedSecurity();
+  const { service, platform, recoveryKey } = await createUnlockedSecurity();
   const db = service.database;
   const accounts = new AccountService(db);
   const categories = new CategoryService(db);
@@ -54,6 +54,7 @@ export async function createFinance() {
 
   return {
     security: service,
+    recoveryKey,
     db,
     platform,
     accounts,
