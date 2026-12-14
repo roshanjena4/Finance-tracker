@@ -1,0 +1,87 @@
+# Accounting conventions
+
+How money is recorded. This document, `src/domain/accounting/` and the tests in `src/__tests__/accounting/` describe the same rules; if they ever disagree, the tests are wrong or the code is, never silently both.
+
+Decisions made by the product owner on 14 December 2026:
+- **Deleting** a transaction reverses it **on the original date**.
+- **Editing** a transaction **reverses it and posts a corrected entry**, linked to the original.
+
+## 1. The ledger
+
+- **Double entry.** Every financial event is a **journal entry** with two or more **lines**. Each line moves money into or out of one **ledger account**.
+- **Money is integer paise.** Never a floating-point number, anywhere: storage, arithmetic or totals. Totals are summed exactly: BigInt in the app, 64-bit integers in SQLite. A total outside the safe range is an error, never a rounded number.
+- **Sign convention.** A line's `amount_paise` is **positive for a debit** and **negative for a credit**. Every posted entry sums to **exactly zero**, so debits equal credits.
+
+| Account type | Increases with | Balance shown as |
+| --- | --- | --- |
+| asset (bank, cash, receivable, investment, other) | debit | sum of lines |
+| expense | debit | sum of lines |
+| liability (credit card, payable, other) | credit | − sum of lines |
+| income | credit | − sum of lines |
+| equity (opening balances) | credit | − sum of lines |
+
+So a card owing ₹2,000 has lines summing to −200000, and it is shown as ₹2,000 owed (`naturalBalance`).
+
+## 2. What the database guarantees
+
+These hold even if application code has a bug. Each one is tested by going around the services with raw SQL.
+
+1. An entry is inserted as a **draft**, gets its lines, and is then **posted**. Posting is refused unless it has at least two lines and they sum to zero.
+2. **Posted entries and their lines can never be updated or deleted.** Lines can only be added to drafts.
+3. Amounts are non-zero integers within ±₹99,99,99,99,999.99.
+4. A reversal can point only at a posted entry that is not itself a reversal, and each entry can be reversed at most once (`reverses_entry_id` is UNIQUE).
+5. An account that has entries cannot change its type.
+6. **Only posted entries count.** Drafts never affect a balance, a total or net worth. Phase 7's pending recurring transactions won't be posted until the person confirms them.
+
+## 3. Corrections
+
+| Action | What happens in the ledger |
+| --- | --- |
+| Delete | A `reversal` entry with every line negated, **dated on the original date**. That period then reads as if the mistake never happened. The original and the reversal stay, linked, and both are audited. |
+| Edit | In one transaction, the original is reversed (as above) and the corrected entry is posted with `replaces_entry_id` pointing at the original. |
+| Undo a delete | Not supported as an operation: a reversal cannot be reversed. Enter the transaction again. |
+
+Every operation (post, reverse, edit) is a single database transaction. If any part fails, nothing is written (tested: a failed edit leaves the original posted and un-reversed).
+
+## 4. Posting rules (MASTER_REQUIREMENTS §7)
+
+Builders live in `src/domain/accounting/posting-rules.ts`. Amounts passed in are positive; the builder sets the signs.
+
+| Transaction | Debit (+) | Credit (−) | Notes |
+| --- | --- | --- | --- |
+| Income ₹40,000 salary | Bank 40,000 | Income 40,000 | |
+| Expense ₹500 food | Expense 500 | Bank or cash 500 | |
+| Transfer ₹5,000 SBI → ICICI | ICICI 5,000 | SBI 5,000 | No income or expense |
+| Card purchase ₹2,000 | Expense 2,000 | Card 2,000 | Expense recorded once; bank unchanged |
+| Card payment ₹2,000 from SBI | Card 2,000 | SBI 2,000 | No new expense |
+| Refund ₹300 | Bank (or card) 300 | Expense 300 | `related_entry_id` → the original expense where known |
+| Lending ₹10,000 | Receivable 10,000 | Bank 10,000 | Not an expense |
+| Repayment received ₹2,000 (+ ₹150 interest) | Bank 2,150 | Receivable 2,000; Interest income 150 | Principal is never income |
+| Borrowing | Bank | Payable | Not income |
+| Repayment made (+ interest) | Payable; Interest expense | Bank | Principal is never an expense |
+| Shared bill ₹3,000, friend owes ₹1,000 | Expense 2,000; Receivable 1,000 | Bank or card 3,000 | The full outflow leaves the paying account |
+| Opening balance | The account (signed) | Opening balances equity | Negative for an overdrawn or owed start |
+
+Categories and subcategories are reporting labels on a transaction (Phase 4). They are **not** ledger accounts and never replace these entries (MASTER_REQUIREMENTS §17). UPI apps are payment methods; a UPI payment debits or credits the linked bank account, never a separate balance.
+
+## 5. Derived figures
+
+All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.
+
+- **Account balance** (optionally as of a date): `naturalBalance(type, Σ posted lines)`.
+- **Period income and expenses:** the natural balances of income and expense accounts for entries dated within the period, inclusive.
+- **Net worth** = Σ asset balances − Σ liability balances (MASTER_REQUIREMENTS §16). Credit limits are not ledger amounts, so they can never be counted. Drafts are excluded.
+- **Trial balance:** Σ of every posted line, which is always 0 (tested).
+
+## 6. Dates
+
+`entry_date` is a calendar date (`YYYY-MM-DD`) with no time or time zone; it is the date the person says the transaction happened. `created_at` and `posted_at` are UTC timestamps of when it was recorded.
+
+## 7. Still to come
+
+| Phase | Adds |
+| --- | --- |
+| 4 | User accounts, categories and payment methods mapped onto ledger accounts and labels; the transaction records that own journal entries |
+| 5 | Credit card statements and billing cycles, built on the card's ledger account |
+| 6 | Investments: cost basis, realised and unrealised gains, IPO blocked funds (never counted as holdings) |
+| 7 | Recurring and pending transactions (never posted until confirmed) |

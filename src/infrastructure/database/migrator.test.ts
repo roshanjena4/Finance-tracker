@@ -13,9 +13,9 @@ const tableNames = async (db: SqlDriver) =>
   (await db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")).map((r) => r.name);
 
 describe('migrate', () => {
-  it('creates the Phase 2 schema and records the version', async () => {
+  it('creates the schema and records each version', async () => {
     const db = await freshDriver();
-    expect(await migrate(db, MIGRATIONS)).toBe(1);
+    expect(await migrate(db, MIGRATIONS)).toBe(MIGRATIONS.length);
     expect(await tableNames(db)).toEqual(
       expect.arrayContaining([
         'app_settings',
@@ -34,7 +34,7 @@ describe('migrate', () => {
     const db = await freshDriver();
     await migrate(db, MIGRATIONS);
     await migrate(db, MIGRATIONS);
-    expect(await db.query('SELECT version FROM schema_migrations')).toHaveLength(1);
+    expect(await db.query('SELECT version FROM schema_migrations')).toHaveLength(MIGRATIONS.length);
   });
 
   it('enforces foreign keys and check constraints', async () => {
@@ -51,12 +51,12 @@ describe('migrate', () => {
   it('leaves the database at the previous version when a migration fails', async () => {
     const db = await freshDriver();
     const broken: Migration = {
-      version: 2,
+      version: MIGRATIONS.length + 1,
       name: 'broken',
       statements: ['CREATE TABLE ok_table (id INTEGER)', 'NOT VALID SQL'],
     };
     await expect(migrate(db, [...MIGRATIONS, broken])).rejects.toThrow();
-    expect(await db.query('SELECT version FROM schema_migrations')).toEqual([{ version: 1 }]);
+    expect(await db.query('SELECT version FROM schema_migrations')).toHaveLength(MIGRATIONS.length);
     expect(await tableNames(db)).not.toContain('ok_table');
   });
 
@@ -71,7 +71,11 @@ describe('migrate', () => {
 
   it('refuses data saved by a newer app version', async () => {
     const db = await freshDriver();
-    const later: Migration = { version: 2, name: 'later', statements: ['CREATE TABLE later (id INTEGER)'] };
+    const later: Migration = {
+      version: MIGRATIONS.length + 1,
+      name: 'later',
+      statements: ['CREATE TABLE later (id INTEGER)'],
+    };
     await migrate(db, [...MIGRATIONS, later]);
     await expect(migrate(db, MIGRATIONS)).rejects.toThrow('newer version of the app');
   });

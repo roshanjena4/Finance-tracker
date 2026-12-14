@@ -13,6 +13,10 @@ export type AuditEventType =
   | 'security.pin_changed'
   | 'security.pin_reset_with_recovery_key'
   | 'security.key_restored_with_recovery_key'
+  | 'ledger.account_created'
+  | 'ledger.entry_posted'
+  | 'ledger.entry_reversed'
+  | 'ledger.entry_replaced'
   | 'attachment.stored'
   | 'attachment.deleted';
 

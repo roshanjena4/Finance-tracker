@@ -107,6 +107,7 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | Version | Name | Phase | Status |
 | --- | --- | --- | --- |
 | 1 | security-foundation | 2 | Implemented, tested (sql.js); on-device SQLCipher not yet verified |
+| 2 | ledger | 3 | Implemented, tested (sql.js) |
 
 Migration rules, as implemented:
 - Every migration runs in a transaction together with its `schema_migrations` row, so a failed upgrade leaves the previous version intact (tested).
@@ -196,6 +197,73 @@ Append-only security and data events. Status: **Implemented, tested.**
 Indexes: `idx_audit_logs_occurred_at (occurred_at)`, `idx_audit_logs_event_type (event_type, occurred_at)`.
 
 Phase 3 will extend auditing to financial changes (create, edit, reverse) under the accounting design.
+
+## ledger_accounts
+
+The chart of accounts. Every place money can be is one row. Conventions are in [ACCOUNTING_CONVENTIONS.md](ACCOUNTING_CONVENTIONS.md). Status: **Implemented, tested.**
+
+| Column | Type | Null | Default | Constraints / notes |
+| --- | --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | | |
+| code | TEXT | NOT NULL | | UNIQUE, length 1–64; a stable key, e.g. `income:general` |
+| name | TEXT | NOT NULL | | length 1–100 |
+| type | TEXT | NOT NULL | | asset, liability, equity, income, expense |
+| subtype | TEXT | NOT NULL | | must fit the type (CHECK): asset → bank, cash, receivable, investment, other_asset; liability → credit_card, payable, other_liability; equity → opening_balance; income → income; expense → expense |
+| is_system | INTEGER | NOT NULL | 0 | 0/1 |
+| is_active | INTEGER | NOT NULL | 1 | 0/1; inactive accounts take no new entries but can be reversed |
+| created_at, updated_at | TEXT | NOT NULL | | |
+
+Seeded system accounts: `equity:opening-balances`, `income:general`, `expense:general`.
+Trigger `trg_ledger_accounts_type_fixed`: type and subtype cannot change once the account has lines.
+
+## journal_entries
+
+Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| entry_date | TEXT | NOT NULL | YYYY-MM-DD; CHECK it is a real date |
+| kind | TEXT | NOT NULL | opening_balance, income, expense, transfer, card_purchase, card_payment, refund, lending, loan_repayment_received, borrowing, loan_repayment_made, shared_expense, adjustment, reversal |
+| status | TEXT | NOT NULL | draft or posted (default draft) |
+| description | TEXT | NULL | ≤ 500 |
+| reverses_entry_id | INTEGER | NULL | FK → journal_entries.id ON DELETE RESTRICT; UNIQUE; set if and only if kind = reversal |
+| replaces_entry_id | INTEGER | NULL | FK → journal_entries.id ON DELETE RESTRICT; UNIQUE; the entry this one corrects |
+| related_entry_id | INTEGER | NULL | FK → journal_entries.id ON DELETE RESTRICT; e.g. a refund's original expense |
+| created_at | TEXT | NOT NULL | |
+| posted_at | TEXT | NULL | NOT NULL exactly when status = posted (CHECK) |
+
+Indexes: `idx_journal_entries_date (status, entry_date, id)`, `idx_journal_entries_related (related_entry_id)` (partial).
+
+Triggers:
+- `trg_journal_entries_insert_as_draft`: an entry must be inserted as a draft.
+- `trg_journal_entries_reversal_target`: a reversal may only target a posted entry that is not itself a reversal.
+- `trg_journal_entries_post_balanced`: posting requires at least two lines summing to zero.
+- `trg_journal_entries_posted_immutable` and `trg_journal_entries_posted_undeletable`: a posted entry can't be updated or deleted.
+
+## journal_lines
+
+Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | NOT NULL | |
+| entry_id | INTEGER | NOT NULL | FK → journal_entries.id ON DELETE CASCADE (only drafts can be deleted) |
+| line_no | INTEGER | NOT NULL | ≥ 1; UNIQUE (entry_id, line_no) |
+| ledger_account_id | INTEGER | NOT NULL | FK → ledger_accounts.id ON DELETE RESTRICT |
+| amount_paise | INTEGER | NOT NULL | signed (debit +, credit −); integer type, non-zero, within ±9,999,999,999,999 |
+| memo | TEXT | NULL | ≤ 200 |
+
+Index: `idx_journal_lines_account (ledger_account_id, entry_id)`.
+Triggers:
+- `trg_journal_lines_insert_draft_only`: lines can only be added to a draft entry.
+- `trg_journal_lines_posted_immutable` and `trg_journal_lines_posted_undeletable`: lines of a posted entry can't be updated or deleted.
+
+Relationships:
+- ledger_accounts 1 — n journal_lines (RESTRICT: an account with lines cannot be deleted).
+- journal_entries 1 — n journal_lines.
+- journal_entries 1 — 0..1 reversal (via reverses_entry_id).
+- journal_entries 1 — 0..1 replacement (via replaces_entry_id).
 
 ## Planned tables
 

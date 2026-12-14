@@ -49,8 +49,10 @@ src/
     layout/       AppShell, TopBar, MainNav (bottom bar and rail)
     ui/skiper/    Adapted Skiper UI components (theme transition, theme toggle icon)
   features/       One folder per module; screens and feature-only components
-  domain/         Rules independent of React: money/, security/ (PIN policy, lockout, auto-lock)
-  services/       Workflows: SecurityService, AttachmentService, theme mode
+  domain/         Rules independent of React: money/, security/, accounting/ (ledger rules, posting rules)
+  services/       Workflows: SecurityService, AttachmentService, AccountingService,
+                  AccountBalanceService, theme mode
+  __tests__/accounting/  The mandatory accounting scenarios and ledger-integrity tests
   infrastructure/
     crypto/       WebCrypto: AES-256-GCM, PBKDF2, HKDF, recovery key, key escrow
     database/     Driver interface, SQLCipher and sql.js drivers, migrations, repositories
