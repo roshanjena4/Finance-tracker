@@ -50,13 +50,29 @@ export class AccountBalanceService {
   }
 
   /** Income and expense totals for a period (inclusive), for monthly figures. */
-  async periodTotals(from: LedgerDate, to: LedgerDate): Promise<{ income: Paise; expenses: Paise }> {
+  /**
+   * Income and expense totals for a period (inclusive), for monthly figures. Realised investment
+   * gains and losses are reported separately as `gains` and are not part of income.
+   */
+  async periodTotals(
+    from: LedgerDate,
+    to: LedgerDate,
+  ): Promise<{ income: Paise; expenses: Paise; gains: Paise }> {
     const ledger = new LedgerRepository(this.db);
     const raw = await ledger.rawBalances({ from, to });
     const accounts = await ledger.listAccounts();
-    const of = (type: AccountType) =>
-      safeSum(accounts.filter((a) => a.type === type).map((a) => naturalBalance(type, raw.get(a.id) ?? 0)));
-    return { income: of('income'), expenses: of('expense') };
+    const GAINS = 'income:investment-gains';
+    const of = (type: AccountType, include: (code: string) => boolean) =>
+      safeSum(
+        accounts
+          .filter((a) => a.type === type && include(a.code))
+          .map((a) => naturalBalance(type, raw.get(a.id) ?? 0)),
+      );
+    return {
+      income: of('income', (code) => code !== GAINS),
+      expenses: of('expense', () => true),
+      gains: of('income', (code) => code === GAINS),
+    };
   }
 
   /**

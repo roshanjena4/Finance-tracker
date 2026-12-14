@@ -26,7 +26,7 @@ describe('TransactionService', () => {
     });
     expect(await balanceOf(f, f.ids.icici)).toBe(4_000_000);
     expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 - 50_000);
-    expect(await f.balances.periodTotals('2026-12-01', '2026-12-31')).toEqual({
+    expect(await f.balances.periodTotals('2026-12-01', '2026-12-31')).toMatchObject({
       income: 4_000_000,
       expenses: 50_000,
     });
@@ -82,7 +82,7 @@ describe('TransactionService', () => {
     });
     expect(await balanceOf(f, f.ids.sbi)).toBe(4_500_000);
     expect(await balanceOf(f, f.ids.icici)).toBe(500_000);
-    expect(await f.balances.periodTotals(D, D)).toEqual({ income: 0, expenses: 0 });
+    expect(await f.balances.periodTotals(D, D)).toMatchObject({ income: 0, expenses: 0 });
   });
 
   it('records a shared bill: full outflow, personal expense, and a receivable per person', async () => {
@@ -195,7 +195,10 @@ describe('TransactionService', () => {
       paymentMethodId: f.ids.gpay,
     });
     await f.transactions.delete(id);
-    expect(await f.balances.periodTotals('2026-12-01', '2026-12-31')).toEqual({ income: 0, expenses: 0 });
+    expect(await f.balances.periodTotals('2026-12-01', '2026-12-31')).toMatchObject({
+      income: 0,
+      expenses: 0,
+    });
     expect(await f.transactions.list()).toHaveLength(0);
     expect((await f.transactions.get(id))?.transaction.status).toBe('deleted');
     await expect(

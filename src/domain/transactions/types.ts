@@ -13,7 +13,11 @@ export type TransactionType =
   | 'shared_expense'
   | 'card_payment'
   | 'card_charge'
-  | 'cashback';
+  | 'cashback'
+  /** Investment events; recorded by InvestmentService. */
+  | 'investment'
+  /** A person paying back what they owe from shared expenses; recorded by PeopleService. */
+  | 'settlement';
 
 export type ChargeKind = 'annual_fee' | 'interest' | 'late_fee' | 'gst' | 'emi_interest' | 'other';
 export const CHARGE_KINDS: readonly ChargeKind[] = [
@@ -101,6 +105,8 @@ export function accountKindsFor(type: TransactionType, role: 'account' | 'to'): 
     case 'income':
     case 'transfer':
     case 'card_payment':
+    case 'investment':
+    case 'settlement':
       return ['bank', 'cash'];
     case 'card_charge':
     case 'cashback':
@@ -114,6 +120,7 @@ export function accountKindsFor(type: TransactionType, role: 'account' | 'to'): 
 
 export function categoryKindFor(type: TransactionType): CategoryKind | null {
   if (type === 'income' || type === 'cashback') return 'income';
-  if (type === 'transfer' || type === 'card_payment') return null;
+  if (type === 'transfer' || type === 'card_payment' || type === 'investment' || type === 'settlement')
+    return null;
   return 'expense';
 }

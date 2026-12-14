@@ -27,7 +27,7 @@ describe('corrections', () => {
 
     const entry = await accounting.getEntry(reversal);
     expect(entry).toMatchObject({ kind: 'reversal', date: MARCH, reversesEntryId: mistake });
-    expect(await balances.periodTotals('2026-03-01', '2026-03-31')).toEqual({ income: 0, expenses: 0 });
+    expect(await balances.periodTotals('2026-03-01', '2026-03-31')).toMatchObject({ income: 0, expenses: 0 });
     expect(await balances.balance(accounts.sbi)).toBe(rupees(1_000));
     // The original is still there, unchanged, for the audit trail.
     expect((await accounting.getEntry(mistake))?.status).toBe('posted');

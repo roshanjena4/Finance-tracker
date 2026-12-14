@@ -91,6 +91,8 @@ const ACCOUNT_KIND_TEXT: Record<TransactionType, string> = {
   card_payment: 'A card bill is paid from a bank or cash account.',
   card_charge: 'Charges are billed to a credit card.',
   cashback: 'Cashback is credited to a credit card.',
+  investment: 'Investments are paid from and into bank or cash accounts.',
+  settlement: 'Money received goes into a bank or cash account.',
 };
 
 /**
@@ -357,6 +359,9 @@ export class TransactionService {
       if (!current) throw new TransactionError('This transaction no longer exists.', 'not-found');
       if (current.status === 'deleted')
         throw new TransactionError('A deleted transaction cannot be edited.', 'deleted');
+      if (current.type === 'investment' || current.type === 'settlement') {
+        throw new TransactionError('Change this from its investment or person page.', 'type-change');
+      }
       if ((current.type === 'refund') !== (input.type === 'refund')) {
         throw new TransactionError(
           'A refund stays a refund, and other transactions cannot become one.',
@@ -393,6 +398,9 @@ export class TransactionService {
       const current = await repo.get(id);
       if (!current) throw new TransactionError('This transaction no longer exists.', 'not-found');
       if (current.status === 'deleted') return;
+      if (current.type === 'investment' || current.type === 'settlement') {
+        throw new TransactionError('Delete this from its investment or person page.', 'type-change');
+      }
       if (await repo.activeRefundCount(id)) {
         throw new TransactionError('Delete the refunds on this expense first.', 'has-refunds');
       }

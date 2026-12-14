@@ -3,6 +3,10 @@ import type { AccountBalanceService } from '@/services/account-balance-service';
 import type { AccountService } from '@/services/account-service';
 import type { CategoryService } from '@/services/category-service';
 import type { CreditCardService } from '@/services/credit-card-service';
+import type { InvestmentService } from '@/services/investment-service';
+import type { IpoService } from '@/services/ipo-service';
+import type { NetWorthService } from '@/services/net-worth-service';
+import type { PeopleService } from '@/services/people-service';
 import type { PaymentMethodService } from '@/services/payment-method-service';
 import type { TransactionService } from '@/services/transaction-service';
 
@@ -13,6 +17,10 @@ export interface FinanceServices {
   transactions: TransactionService;
   balances: AccountBalanceService;
   cards: CreditCardService;
+  investments: InvestmentService;
+  ipos: IpoService;
+  people: PeopleService;
+  netWorth: NetWorthService;
 }
 
 export interface FinanceContextValue {

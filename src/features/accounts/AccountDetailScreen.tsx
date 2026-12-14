@@ -26,6 +26,7 @@ export function AccountDetailScreen() {
   const { services, changed } = useFinance();
   const showSnackbar = useSnackbar();
   const account = useLoad((s) => s.accounts.get(accountId), [accountId]);
+  const blocked = useLoad(async (s) => (await s.ipos.blockedByAccount()).get(accountId) ?? 0, [accountId]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +53,11 @@ export function AccountDetailScreen() {
       <header className="grid gap-1 pt-2">
         <p className="text-sm text-muted">Balance</p>
         <AmountText value={a.balance} size="figure" />
+        {blocked.status === 'ready' && blocked.data > 0 ? (
+          <p className="text-sm text-owed">
+            {formatINR(blocked.data)} of it is blocked for an IPO and can’t be spent.
+          </p>
+        ) : null}
         {!a.isActive ? <Badge tone="neutral">Archived</Badge> : null}
       </header>
       {error ? (

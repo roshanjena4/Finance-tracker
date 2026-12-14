@@ -4,6 +4,10 @@ import { AccountBalanceService } from '@/services/account-balance-service';
 import { AccountService } from '@/services/account-service';
 import { CategoryService } from '@/services/category-service';
 import { CreditCardService } from '@/services/credit-card-service';
+import { InvestmentService } from '@/services/investment-service';
+import { IpoService } from '@/services/ipo-service';
+import { NetWorthService } from '@/services/net-worth-service';
+import { PeopleService } from '@/services/people-service';
 import { PaymentMethodService } from '@/services/payment-method-service';
 import { TransactionService } from '@/services/transaction-service';
 import { FinanceContext, type FinanceContextValue } from './finance-context';
@@ -27,6 +31,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       transactions: new TransactionService(db, files),
       balances: new AccountBalanceService(db),
       cards: new CreditCardService(db, files),
+      investments: new InvestmentService(db, files),
+      ipos: new IpoService(db, files),
+      people: new PeopleService(db),
+      netWorth: new NetWorthService(db, files),
     };
   }, [service]);
   const value = useMemo<FinanceContextValue>(

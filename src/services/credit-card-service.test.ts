@@ -153,7 +153,7 @@ describe('credit cards', () => {
       paymentMethodId: cardMethod,
     });
     expect((await cards.summary(card, '2026-10-10')).used).toBe(195_000);
-    expect(await f.balances.periodTotals('2026-10-01', '2026-10-31')).toEqual({
+    expect(await f.balances.periodTotals('2026-10-01', '2026-10-31')).toMatchObject({
       income: 5_000,
       expenses: 200_000,
     });

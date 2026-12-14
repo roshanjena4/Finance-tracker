@@ -47,7 +47,9 @@ function paiseToText(paise: number): string {
 
 function valuesFrom(detail: TransactionDetail): TransactionFormValues {
   const t = detail.transaction;
-  const type: FormType = t.type === 'shared_expense' ? 'expense' : t.type;
+  // Investment events and settlements are edited from their own screens, never this form.
+  const type: FormType =
+    t.type === 'shared_expense' || t.type === 'investment' || t.type === 'settlement' ? 'expense' : t.type;
   return {
     type,
     amount: paiseToText(t.amount),

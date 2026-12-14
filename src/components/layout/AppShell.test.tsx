@@ -59,9 +59,9 @@ describe('AppShell', () => {
   });
 
   it('says plainly when a destination is not built yet', () => {
-    renderAt('/investments');
+    renderAt('/reports');
     expect(
-      screen.getByRole('heading', { name: 'Investments, loans given and assets are not built yet' }),
+      screen.getByRole('heading', { name: 'Reports, budgets and exports are not built yet' }),
     ).toBeInTheDocument();
   });
 });

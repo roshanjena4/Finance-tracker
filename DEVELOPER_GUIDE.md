@@ -49,10 +49,11 @@ src/
     layout/       AppShell, TopBar, MainNav (bottom bar and rail)
     ui/skiper/    Adapted Skiper UI components (theme transition, theme toggle icon)
   features/       One folder per module; screens and feature-only components
-  domain/         Rules independent of React: money/, security/, accounting/ (ledger rules, posting rules)
+  domain/         Rules independent of React: money/, security/, accounting/, transactions/, cards/, investments/
   services/       Workflows: SecurityService, AttachmentService, AccountingService,
                   AccountBalanceService, AccountService, CategoryService,
-                  PaymentMethodService, TransactionService, CreditCardService, theme mode
+                  PaymentMethodService, TransactionService, CreditCardService,
+                  InvestmentService, IpoService, PeopleService, NetWorthService, theme mode
   app/data/       FinanceProvider (services while unlocked) and useLoad (reloads after changes)
   __tests__/accounting/  The mandatory accounting scenarios and ledger-integrity tests
   infrastructure/

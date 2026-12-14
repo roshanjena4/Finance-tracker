@@ -2,7 +2,14 @@ import { migration0001 } from './0001-security-foundation';
 import { migration0002 } from './0002-ledger';
 import { migration0003 } from './0003-accounts-transactions';
 import { migration0004 } from './0004-credit-cards';
+import { migration0005 } from './0005-investments';
 import type { Migration } from './types';
 
 /** Every migration, in order. Append only. */
-export const MIGRATIONS: readonly Migration[] = [migration0001, migration0002, migration0003, migration0004];
+export const MIGRATIONS: readonly Migration[] = [
+  migration0001,
+  migration0002,
+  migration0003,
+  migration0004,
+  migration0005,
+];

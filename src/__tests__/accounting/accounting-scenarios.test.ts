@@ -62,7 +62,7 @@ describe('mandatory accounting scenarios', () => {
     );
     expect(await balances.balance(accounts.sbi)).toBe(rupees(5_000));
     expect(await balances.balance(accounts.icici)).toBe(rupees(5_000));
-    expect(await balances.periodTotals(D, D)).toEqual({ income: 0, expenses: 0 });
+    expect(await balances.periodTotals(D, D)).toMatchObject({ income: 0, expenses: 0 });
   });
 
   it('5–6. card purchase increases the liability, records the expense once, leaves the bank alone', async () => {
@@ -79,7 +79,7 @@ describe('mandatory accounting scenarios', () => {
       cardPurchaseEntry({ date: D, amount: rupees(2_000), card: accounts.card, expense: accounts.expense }),
     );
     expect(await balances.balance(accounts.card)).toBe(rupees(2_000));
-    expect(await balances.periodTotals(D, D)).toEqual({ income: 0, expenses: rupees(2_000) });
+    expect(await balances.periodTotals(D, D)).toMatchObject({ income: 0, expenses: rupees(2_000) });
     expect(await balances.balance(accounts.sbi)).toBe(rupees(10_000));
   });
 
@@ -106,7 +106,10 @@ describe('mandatory accounting scenarios', () => {
     );
     expect(await balances.balance(accounts.sbi)).toBe(rupees(8_000));
     expect(await balances.balance(accounts.card)).toBe(0);
-    expect(await balances.periodTotals(D, '2026-12-31')).toEqual({ income: 0, expenses: rupees(2_000) });
+    expect(await balances.periodTotals(D, '2026-12-31')).toMatchObject({
+      income: 0,
+      expenses: rupees(2_000),
+    });
   });
 
   it('9. refund reverses the correct expense and links to it', async () => {
@@ -150,7 +153,7 @@ describe('mandatory accounting scenarios', () => {
       lendingEntry({ date: D, amount: rupees(10_000), from: accounts.sbi, receivable: accounts.friend }),
     );
     expect(await balances.balance(accounts.friend)).toBe(rupees(10_000));
-    expect(await balances.periodTotals(D, D)).toEqual({ income: 0, expenses: 0 });
+    expect(await balances.periodTotals(D, D)).toMatchObject({ income: 0, expenses: 0 });
 
     await accounting.post(
       loanRepaymentReceivedEntry({
@@ -283,7 +286,7 @@ describe('mandatory accounting scenarios', () => {
     );
     expect(await balances.balance(accounts.sbi, '2026-11-30')).toBe(rupees(40_000));
     expect(await balances.balance(accounts.sbi, '2026-12-31')).toBe(rupees(39_500));
-    expect(await balances.periodTotals('2026-11-01', '2026-11-30')).toEqual({
+    expect(await balances.periodTotals('2026-11-01', '2026-11-30')).toMatchObject({
       income: rupees(40_000),
       expenses: 0,
     });

@@ -110,6 +110,7 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | 2 | ledger | 3 | Implemented, tested (sql.js) |
 | 3 | accounts-transactions | 4 | Implemented, tested (sql.js) |
 | 4 | credit-cards | 5 | Implemented, tested (sql.js), including an upgrade from version 3 with data |
+| 5 | investments | 6 | Implemented, tested (sql.js); rebuilds `transactions` with the same safe procedure as migration 4 |
 
 Migration rules, as implemented:
 - **Table rebuilds** (SQLite cannot change constraints in place) set `rebuildsTables: true`. The migrator then follows SQLite's documented procedure: `PRAGMA foreign_keys = OFF` outside the transaction, then create the new table, copy, drop, rename, and recreate the indexes. `PRAGMA foreign_key_check` must return nothing before commit, and foreign keys are switched back on afterwards, even on failure. Triggers that refer to a rebuilt table are dropped and recreated from their original text.
@@ -472,6 +473,53 @@ emi_installments:
 | created_at | TEXT | |
 
 Points are a count, not money. Redeeming points as cashback is recorded as a cashback transaction.
+
+## Phase 6 changes (migration 5)
+
+Investments, loans given and other assets each own one ledger account. What they are worth on the books is that account's balance; nothing is stored twice.
+
+### investments
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| type | TEXT | stock, mutual_fund, physical_metal, fixed_deposit, recurring_deposit, ppf, epf, loan_given, other_asset |
+| name | TEXT | 1–100 characters |
+| institution | TEXT NULL | broker, bank, jeweller or fund house; ≤ 100 |
+| symbol | TEXT NULL | ≤ 40 |
+| person_id | INTEGER NULL | FK → people; set if and only if `loan_given` |
+| ledger_account_id | INTEGER | FK → ledger_accounts, UNIQUE. Subtype `receivable` for loans given, `other_asset` for metal and other assets, `investment` otherwise |
+| status | TEXT | active, closed; `closed_on` set if and only if closed |
+| opened_on, closed_on | TEXT | calendar dates |
+| metal, purity, weight_mg | TEXT, TEXT, INTEGER | physical metal only (gold or silver), all three set if and only if `physical_metal`; weight in milligrams |
+| rate_per_gram_paise, making_charges_paise, gst_paise | INTEGER NULL | physical metal purchase details, ≥ 0 |
+| interest_rate_bps | INTEGER NULL | 0–10000 (basis points) |
+| maturity_date, maturity_amount_paise | TEXT NULL, INTEGER NULL | deposits |
+| installment_paise | INTEGER NULL | recurring deposits |
+| expected_repayment_date | TEXT NULL | loans given |
+| notes | TEXT NULL | ≤ 1000 |
+| created_at, updated_at | TEXT | UTC |
+
+### investment_valuations
+
+Prices entered for stocks and mutual funds only (`investment_id`, `valued_on`, `price_e4` = price in ten-thousandths of a rupee, `created_at`). One price per holding per day (UNIQUE); a second entry that day replaces the first.
+
+### ipo_applications
+
+`company`, `ipo_name`, `application_date`, `account_id` (the bank account the amount is blocked in), `applied_amount_paise`, `mandate_reference`, `status` (applied, amount_blocked, allotted, partially_allotted, not_allotted, refund_pending, refund_received, listed_holding), `allotted_units`, `allotment_price_paise`, `allotment_date`, `listing_price_paise`, `investment_id` (the holding created at allotment, UNIQUE), `notes`, timestamps. **Nothing is posted for an application**: blocked money stays in the bank balance and is only shown as blocked (product decision, 14 December 2026).
+
+### investment_attachments and ipo_attachments
+
+Link tables to encrypted `attachments`, like `transaction_attachments` (bills for jewellery, statements, contract notes).
+
+### transactions (rebuilt)
+
+- `type` also allows `investment` and `settlement` (a person paying back their share of a split expense).
+- New columns: `investment_id`, `investment_action` (buy, opening, salary_contribution, sell, withdraw, interest_paid, interest_credited, dividend, charge), `units_milli` (thousandths of a unit, > 0), `realized_gain_paise`, `person_id`.
+- `account_id` and `payment_method_id` are now nullable. CHECK: no account if and only if the action is `opening`, `salary_contribution` or `interest_credited` (money that never passed through your bank or cash); no payment method if and only if no account.
+- CHECK: no category if and only if the type is transfer, card_payment or settlement, or the investment action is buy, opening, sell or withdraw.
+
+Seeded ledger accounts: `income:investment` (interest and dividends) and `income:investment-gains` (realised gains and losses).
 
 ## Planned tables
 

@@ -1,3 +1,9 @@
+import {
+  INVESTMENT_ACTIONS,
+  INVESTMENT_TYPES,
+  type InvestmentAction,
+  type InvestmentType,
+} from '@/domain/investments/types';
 import { CHARGE_KINDS, type ChargeKind, type TransactionType } from '@/domain/transactions/types';
 import { DatabaseError, type SqlExecutor, type SqlRow, type SqlValue } from '../driver';
 import { readInteger, readNullableInteger, readNullableString, readString } from '../rows';
@@ -9,8 +15,9 @@ export interface TransactionRecord {
   journalEntryId: number;
   date: string;
   amount: number;
-  accountId: number;
-  accountName: string;
+  /** Null only for investment events that move no account (opening, from salary, interest credited). */
+  accountId: number | null;
+  accountName: string | null;
   toAccountId: number | null;
   toAccountName: string | null;
   categoryId: number | null;
@@ -18,12 +25,20 @@ export interface TransactionRecord {
   categoryParentName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
-  paymentMethodId: number;
-  paymentMethodName: string;
+  paymentMethodId: number | null;
+  paymentMethodName: string | null;
   refundOfId: number | null;
   chargeKind: ChargeKind | null;
-  /** The kind of the main account (a card for purchases on a card). */
-  accountKind: 'bank' | 'cash' | 'credit_card';
+  /** The kind of the main account (a card for purchases on a card); null when there is none. */
+  accountKind: 'bank' | 'cash' | 'credit_card' | null;
+  investmentId: number | null;
+  investmentName: string | null;
+  investmentType: InvestmentType | null;
+  investmentAction: InvestmentAction | null;
+  unitsMilli: number | null;
+  realizedGain: number | null;
+  personId: number | null;
+  personName: string | null;
   description: string | null;
   merchant: string | null;
   notes: string | null;
@@ -70,6 +85,8 @@ const TYPES: readonly TransactionType[] = [
   'card_payment',
   'card_charge',
   'cashback',
+  'investment',
+  'settlement',
 ];
 
 const SELECT = `
@@ -78,13 +95,17 @@ const SELECT = `
          t.to_account_id, ta.name AS to_account_name, t.category_id, c.name AS category_name, pc.name AS category_parent_name,
          c.icon AS category_icon, c.color AS category_color, t.payment_method_id, pm.name AS payment_method_name,
          t.refund_of_transaction_id, t.description, t.merchant, t.notes, t.created_at, t.updated_at,
+         t.investment_id, i.name AS investment_name, i.type AS investment_type, t.investment_action, t.units_milli,
+         t.realized_gain_paise, t.person_id, pe.name AS person_name,
          (SELECT COUNT(*) FROM transaction_attachments x WHERE x.transaction_id = t.id) AS attachment_count
   FROM transactions t
-  JOIN accounts a ON a.id = t.account_id
+  LEFT JOIN accounts a ON a.id = t.account_id
+  LEFT JOIN investments i ON i.id = t.investment_id
+  LEFT JOIN people pe ON pe.id = t.person_id
   LEFT JOIN accounts ta ON ta.id = t.to_account_id
   LEFT JOIN categories c ON c.id = t.category_id
   LEFT JOIN categories pc ON pc.id = c.parent_id
-  JOIN payment_methods pm ON pm.id = t.payment_method_id`;
+  LEFT JOIN payment_methods pm ON pm.id = t.payment_method_id`;
 
 function toRecord(row: SqlRow): TransactionRecord {
   const type = TYPES.find((t) => t === readString(row, 'type'));
@@ -98,8 +119,8 @@ function toRecord(row: SqlRow): TransactionRecord {
     journalEntryId: readInteger(row, 'journal_entry_id'),
     date: readString(row, 'transaction_date'),
     amount: readInteger(row, 'amount_paise'),
-    accountId: readInteger(row, 'account_id'),
-    accountName: readString(row, 'account_name'),
+    accountId: readNullableInteger(row, 'account_id'),
+    accountName: readNullableString(row, 'account_name'),
     toAccountId: readNullableInteger(row, 'to_account_id'),
     toAccountName: readNullableString(row, 'to_account_name'),
     categoryId: readNullableInteger(row, 'category_id'),
@@ -107,12 +128,22 @@ function toRecord(row: SqlRow): TransactionRecord {
     categoryParentName: readNullableString(row, 'category_parent_name'),
     categoryIcon: readNullableString(row, 'category_icon'),
     categoryColor: readNullableString(row, 'category_color'),
-    paymentMethodId: readInteger(row, 'payment_method_id'),
-    paymentMethodName: readString(row, 'payment_method_name'),
+    paymentMethodId: readNullableInteger(row, 'payment_method_id'),
+    paymentMethodName: readNullableString(row, 'payment_method_name'),
     refundOfId: readNullableInteger(row, 'refund_of_transaction_id'),
     chargeKind: CHARGE_KINDS.find((k) => k === readNullableString(row, 'charge_kind')) ?? null,
     accountKind:
-      (['bank', 'cash', 'credit_card'] as const).find((k) => k === readString(row, 'account_kind')) ?? 'bank',
+      (['bank', 'cash', 'credit_card'] as const).find((k) => k === readNullableString(row, 'account_kind')) ??
+      null,
+    investmentId: readNullableInteger(row, 'investment_id'),
+    investmentName: readNullableString(row, 'investment_name'),
+    investmentType: INVESTMENT_TYPES.find((k) => k === readNullableString(row, 'investment_type')) ?? null,
+    investmentAction:
+      INVESTMENT_ACTIONS.find((k) => k === readNullableString(row, 'investment_action')) ?? null,
+    unitsMilli: readNullableInteger(row, 'units_milli'),
+    realizedGain: readNullableInteger(row, 'realized_gain_paise'),
+    personId: readNullableInteger(row, 'person_id'),
+    personName: readNullableString(row, 'person_name'),
     description: readNullableString(row, 'description'),
     merchant: readNullableString(row, 'merchant'),
     notes: readNullableString(row, 'notes'),
@@ -148,6 +179,52 @@ export class TransactionRepository {
         input.chargeKind,
         input.description,
         input.merchant,
+        input.notes,
+        input.now,
+        input.now,
+      ],
+    );
+    if (result.lastInsertId === null) throw new DatabaseError('The transaction was not saved.');
+    return result.lastInsertId;
+  }
+
+  /** An investment event or a settlement: the fields ordinary transactions do not use. */
+  async insertSpecial(input: {
+    type: 'investment' | 'settlement';
+    journalEntryId: number;
+    date: string;
+    amount: number;
+    accountId: number | null;
+    paymentMethodId: number | null;
+    categoryId: number | null;
+    investmentId: number | null;
+    investmentAction: InvestmentAction | null;
+    unitsMilli: number | null;
+    realizedGain: number | null;
+    personId: number | null;
+    description: string | null;
+    notes: string | null;
+    now: string;
+  }): Promise<number> {
+    const result = await this.db.run(
+      `INSERT INTO transactions (type, status, journal_entry_id, transaction_date, amount_paise, account_id, category_id,
+         payment_method_id, investment_id, investment_action, units_milli, realized_gain_paise, person_id, description, notes,
+         created_at, updated_at)
+       VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.type,
+        input.journalEntryId,
+        input.date,
+        input.amount,
+        input.accountId,
+        input.categoryId,
+        input.paymentMethodId,
+        input.investmentId,
+        input.investmentAction,
+        input.unitsMilli,
+        input.realizedGain,
+        input.personId,
+        input.description,
         input.notes,
         input.now,
         input.now,
@@ -228,9 +305,10 @@ export class TransactionRepository {
       const pattern = likePattern(search);
       where.push(
         `(t.description LIKE ? ESCAPE '\\' OR t.merchant LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\'
-          OR c.name LIKE ? ESCAPE '\\' OR pc.name LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\')`,
+          OR c.name LIKE ? ESCAPE '\\' OR pc.name LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\'
+          OR i.name LIKE ? ESCAPE '\\' OR pe.name LIKE ? ESCAPE '\\')`,
       );
-      params.push(pattern, pattern, pattern, pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern);
     }
     params.push(page.limit, page.offset);
     const rows = await this.db.query(

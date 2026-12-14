@@ -79,9 +79,11 @@ export function TransactionDetailScreen() {
         : t.type === 'income' || t.type === 'refund' || t.type === 'cashback'
           ? 'Into'
           : 'Paid from',
-      t.accountName,
+      t.accountName ?? 'No account (inside the investment)',
     ],
   ];
+  if (t.investmentName) rows.push(['Investment', t.investmentName]);
+  if (t.personName) rows.push(['From', t.personName]);
   if (t.toAccountName) rows.push([t.type === 'card_payment' ? 'Card' : 'To', t.toAccountName]);
   if (t.chargeKind) rows.push(['Charge', CHARGE_LABEL[t.chargeKind]]);
   if (t.categoryName)
@@ -89,7 +91,7 @@ export function TransactionDetailScreen() {
       'Category',
       t.categoryParentName ? `${t.categoryParentName} › ${t.categoryName}` : t.categoryName,
     ]);
-  rows.push(['Payment method', t.paymentMethodName]);
+  if (t.paymentMethodName) rows.push(['Payment method', t.paymentMethodName]);
   if (t.merchant) rows.push(['Merchant or payer', t.merchant]);
   if (t.description) rows.push(['Description', t.description]);
   if (refunded > 0) rows.push(['Refunded so far', formatINR(refunded)]);
@@ -240,15 +242,25 @@ export function TransactionDetailScreen() {
         ) : null}
       </section>
 
-      {!deleted ? (
+      {!deleted && t.type === 'investment' && t.investmentId !== null ? (
+        <Link
+          to={`/investments/${String(t.investmentId)}`}
+          className="inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-pill bg-paper-3 px-6 font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Open the investment to change or delete this
+        </Link>
+      ) : null}
+      {!deleted && t.type !== 'investment' ? (
         <div className="grid gap-2">
-          <Link
-            to={`/transactions/${String(t.id)}/edit`}
-            className="inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-pill bg-paper-3 px-6 font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            <Pencil className="size-4" aria-hidden="true" />
-            Edit
-          </Link>
+          {t.type !== 'settlement' ? (
+            <Link
+              to={`/transactions/${String(t.id)}/edit`}
+              className="inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-pill bg-paper-3 px-6 font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+              Edit
+            </Link>
+          ) : null}
           {isExpense && refunded < personal ? (
             <Link
               to={`/transactions/new?refundOf=${String(t.id)}`}
@@ -281,8 +293,10 @@ export function TransactionDetailScreen() {
         }}
         onConfirm={() => {
           setBusy(true);
-          services.transactions
-            .delete(t.id)
+          (t.type === 'settlement'
+            ? services.people.deleteSettlement(t.id)
+            : services.transactions.delete(t.id)
+          )
             .then(() => {
               changed();
               showSnackbar({ text: 'Transaction deleted' });
@@ -290,7 +304,7 @@ export function TransactionDetailScreen() {
             })
             .catch((e: unknown) => {
               setError(
-                e instanceof Error && e.name === 'TransactionError'
+                e instanceof Error && (e.name === 'TransactionError' || e.name === 'PeopleError')
                   ? e.message
                   : 'The transaction could not be deleted.',
               );

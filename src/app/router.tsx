@@ -12,7 +12,12 @@ import { PaymentMethodsScreen } from '@/features/settings/PaymentMethodsScreen';
 import { TransactionDetailScreen } from '@/features/transactions/TransactionDetailScreen';
 import { TransactionFormScreen } from '@/features/transactions/TransactionFormScreen';
 import { HomeScreen } from '@/features/dashboard/HomeScreen';
+import { EventFormScreen } from '@/features/investments/EventFormScreen';
+import { InvestmentDetailScreen } from '@/features/investments/InvestmentDetailScreen';
+import { InvestmentFormScreen } from '@/features/investments/InvestmentFormScreen';
 import { InvestmentsScreen } from '@/features/investments/InvestmentsScreen';
+import { IpoDetailScreen } from '@/features/investments/IpoDetailScreen';
+import { IpoFormScreen } from '@/features/investments/IpoFormScreen';
 import { NotFoundScreen } from '@/features/NotFoundScreen';
 import { ReportsScreen } from '@/features/reports/ReportsScreen';
 import { AboutScreen } from '@/features/settings/AboutScreen';
@@ -49,6 +54,11 @@ export const routes: RouteObject[] = [
       },
       { path: 'cards/:id/emi/new', element: <EmiPlanFormScreen />, handle: meta('Convert to EMI', true) },
       { path: 'investments', element: <InvestmentsScreen />, handle: meta('Investments') },
+      { path: 'investments/new', element: <InvestmentFormScreen />, handle: meta('New investment', true) },
+      { path: 'investments/ipo/new', element: <IpoFormScreen />, handle: meta('New IPO application', true) },
+      { path: 'investments/ipo/:id', element: <IpoDetailScreen />, handle: meta('IPO', true) },
+      { path: 'investments/:id', element: <InvestmentDetailScreen />, handle: meta('Investment', true) },
+      { path: 'investments/:id/event', element: <EventFormScreen />, handle: meta('Record', true) },
       { path: 'reports', element: <ReportsScreen />, handle: meta('Reports') },
       { path: 'settings', element: <SettingsScreen />, handle: meta('Settings', true) },
       { path: 'settings/appearance', element: <AppearanceScreen />, handle: meta('Appearance', true) },

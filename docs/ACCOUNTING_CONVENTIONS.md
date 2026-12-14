@@ -114,6 +114,35 @@ The credit limit is never a ledger amount, so it is never counted as money or ne
 
 **Review:** in one transaction, the review posts the bank's extra charges and the EMI interest (dated on the statement date) and records the minimum due. That due can't exceed the total.
 
+## 4c. Investments, loans given and assets (Phase 6)
+
+Product decisions (14 December 2026), in the owner's words where they set a rule:
+
+- **Two kinds of value.** Stocks and mutual funds (including gold and silver ETFs and funds, "paper" metal) are valued at the latest price you enter. Physical gold and silver jewellery, deposits, PPF, EPF, loans given and other assets are counted at what was paid or deposited: "Gold or silver jewellary are not calculate on current market price rate" because they are kept, sold only in an emergency.
+- **Jewellery cost** = rate per gram × weight + making charges + GST, all part of the asset. The form suggests the total; the amount actually paid is what counts.
+- **No estimated value** is recorded for jewellery or other assets. This deliberately overrides the optional "current estimated value" in MASTER_REQUIREMENTS §11; the owner chose not to record it.
+- **Selling part of a holding:** you enter the profit or loss from your broker's contract note ("i will manually enter what i have made profit"). The app uses no FIFO or average-cost rule. Cost removed = amount received − profit. Selling everything (or selling any at-cost asset) works the profit out as amount received − remaining cost, and closes the holding.
+- **IPO blocked money** stays in the bank balance and net worth, shown as blocked. Nothing posts until allotment, so it is never counted twice. Allotment posts one purchase from that bank account (shares × price); the rest stays marked blocked until the refund is marked received.
+- **Interest** on deposits, PPF and EPF counts as income when credited; dividends count as income when received.
+
+| Action | Debit | Credit |
+| --- | --- | --- |
+| Buy, instalment, contribution, lend | holding | bank or cash |
+| Already held (opening) | holding | opening balance equity |
+| EPF salary contribution | holding | income (chosen category) |
+| Interest credited into the holding | holding | `income:investment` |
+| Interest or dividend paid out | bank or cash | `income:investment` |
+| Sell | bank or cash (amount); `income:investment-gains` takes the profit (or gives the loss) | holding (cost removed) |
+| Withdraw, mature, repaid | bank or cash | holding (never more than its balance; at 0 it closes) |
+| Charges | expense (chosen category) | bank or cash |
+| Friend settles a split | bank or cash | shared-expense receivable |
+
+Realised gains are kept apart from ordinary income: `periodTotals` returns them as `gains`, so monthly income and spending stay about everyday money.
+
+**Net worth** = the ledger's net worth (holdings at cost) + the unrealised gain on stocks and funds at their latest price. Historical net worth uses cost only until price history is used in reports (Phase 8).
+
+Deleting an investment event reverses it on its own date, like any transaction. It is refused if it would leave negative units or a negative balance (delete later events first), and it reopens a holding it had closed. Investment and settlement rows are changed from their investment or person page, never from the transaction form.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.
@@ -131,5 +160,4 @@ All figures come from `AccountBalanceService`, which reads the ledger. No figure
 
 | Phase | Adds |
 | --- | --- |
-| 6 | Investments: cost basis, realised and unrealised gains, IPO blocked funds (never counted as holdings) |
 | 7 | Recurring and pending transactions (never posted until confirmed) |
