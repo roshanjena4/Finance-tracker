@@ -52,7 +52,7 @@ src/
   domain/         Rules independent of React: money/, security/, accounting/ (ledger rules, posting rules)
   services/       Workflows: SecurityService, AttachmentService, AccountingService,
                   AccountBalanceService, AccountService, CategoryService,
-                  PaymentMethodService, TransactionService, theme mode
+                  PaymentMethodService, TransactionService, CreditCardService, theme mode
   app/data/       FinanceProvider (services while unlocked) and useLoad (reloads after changes)
   __tests__/accounting/  The mandatory accounting scenarios and ledger-integrity tests
   infrastructure/
@@ -79,6 +79,10 @@ Unit tests sit next to the code they test (`*.test.ts(x)`).
 - **Redux holds UI state only** (today: the theme mode). Financial records will live in the encrypted database, never in Redux as the source of truth.
 
 ## 3. Conventions
+
+### Migrations
+
+Append a new file in `src/infrastructure/database/migrations/` and add it to `index.ts`; never edit a released one. To change a table's constraints, set `rebuildsTables: true` and follow migration 4's pattern (see DATABASE_SCHEMA.md). Test the upgrade path with data, as `migrator.test.ts` does for version 3 → 4.
 
 ### Money
 

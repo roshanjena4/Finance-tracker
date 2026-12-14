@@ -8,34 +8,45 @@ export interface AccountRecord {
   kind: AccountKind;
   name: string;
   bankName: string | null;
-  accountType: BankAccountType | 'cash';
+  accountType: BankAccountType | 'cash' | 'credit_card';
   identifier: string | null;
   openingBalance: number;
   openingDate: string;
   openingEntryId: number | null;
   notes: string | null;
   isActive: boolean;
+  creditLimit: number | null;
+  statementDay: number | null;
+  dueDay: number | null;
+  paymentSourceAccountId: number | null;
 }
 
 export interface AccountWrite {
   kind: AccountKind;
   name: string;
   bankName: string | null;
-  accountType: BankAccountType | 'cash';
+  accountType: BankAccountType | 'cash' | 'credit_card';
   identifier: string | null;
   openingBalance: number;
   openingDate: string;
   notes: string | null;
+  creditLimit: number | null;
+  statementDay: number | null;
+  dueDay: number | null;
+  paymentSourceAccountId: number | null;
 }
 
 const COLUMNS =
-  'id, ledger_account_id, kind, name, bank_name, account_type, identifier, opening_balance_paise, opening_date, opening_entry_id, notes, is_active';
+  'id, ledger_account_id, kind, name, bank_name, account_type, identifier, opening_balance_paise, opening_date, opening_entry_id, notes, is_active, credit_limit_paise, statement_day, due_day, payment_source_account_id';
 
 function toRecord(row: SqlRow): AccountRecord {
   const kind = readString(row, 'kind');
   const type = readString(row, 'account_type');
-  if (kind !== 'bank' && kind !== 'cash') throw new DatabaseError('Unexpected account kind.');
-  const accountType = (['savings', 'current', 'salary', 'other', 'cash'] as const).find((t) => t === type);
+  if (kind !== 'bank' && kind !== 'cash' && kind !== 'credit_card')
+    throw new DatabaseError('Unexpected account kind.');
+  const accountType = (['savings', 'current', 'salary', 'other', 'cash', 'credit_card'] as const).find(
+    (t) => t === type,
+  );
   if (!accountType) throw new DatabaseError('Unexpected account type.');
   return {
     id: readInteger(row, 'id'),
@@ -50,6 +61,10 @@ function toRecord(row: SqlRow): AccountRecord {
     openingEntryId: readNullableInteger(row, 'opening_entry_id'),
     notes: readNullableString(row, 'notes'),
     isActive: readInteger(row, 'is_active') === 1,
+    creditLimit: readNullableInteger(row, 'credit_limit_paise'),
+    statementDay: readNullableInteger(row, 'statement_day'),
+    dueDay: readNullableInteger(row, 'due_day'),
+    paymentSourceAccountId: readNullableInteger(row, 'payment_source_account_id'),
   };
 }
 
@@ -61,8 +76,9 @@ export class AccountRepository {
   ): Promise<number> {
     const result = await this.db.run(
       `INSERT INTO accounts (ledger_account_id, kind, name, bank_name, account_type, identifier, opening_balance_paise,
-         opening_date, opening_entry_id, notes, is_active, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM accounts), ?, ?)`,
+         opening_date, opening_entry_id, notes, is_active, sort_order, created_at, updated_at,
+         credit_limit_paise, statement_day, due_day, payment_source_account_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM accounts), ?, ?, ?, ?, ?, ?)`,
       [
         input.ledgerAccountId,
         input.kind,
@@ -76,6 +92,10 @@ export class AccountRepository {
         input.notes,
         input.now,
         input.now,
+        input.creditLimit,
+        input.statementDay,
+        input.dueDay,
+        input.paymentSourceAccountId,
       ],
     );
     if (result.lastInsertId === null) throw new DatabaseError('The account was not saved.');
@@ -88,7 +108,8 @@ export class AccountRepository {
   ): Promise<void> {
     await this.db.run(
       `UPDATE accounts SET name = ?, bank_name = ?, account_type = ?, identifier = ?, opening_balance_paise = ?,
-         opening_date = ?, opening_entry_id = ?, notes = ?, updated_at = ? WHERE id = ?`,
+         opening_date = ?, opening_entry_id = ?, notes = ?, updated_at = ?, credit_limit_paise = ?, statement_day = ?,
+         due_day = ?, payment_source_account_id = ? WHERE id = ?`,
       [
         input.name,
         input.bankName,
@@ -99,6 +120,10 @@ export class AccountRepository {
         input.openingEntryId,
         input.notes,
         input.now,
+        input.creditLimit,
+        input.statementDay,
+        input.dueDay,
+        input.paymentSourceAccountId,
         id,
       ],
     );

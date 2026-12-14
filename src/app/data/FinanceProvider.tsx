@@ -3,6 +3,7 @@ import { useSecurity } from '@/app/security/security-context';
 import { AccountBalanceService } from '@/services/account-balance-service';
 import { AccountService } from '@/services/account-service';
 import { CategoryService } from '@/services/category-service';
+import { CreditCardService } from '@/services/credit-card-service';
 import { PaymentMethodService } from '@/services/payment-method-service';
 import { TransactionService } from '@/services/transaction-service';
 import { FinanceContext, type FinanceContextValue } from './finance-context';
@@ -25,6 +26,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       methods: new PaymentMethodService(db),
       transactions: new TransactionService(db, files),
       balances: new AccountBalanceService(db),
+      cards: new CreditCardService(db, files),
     };
   }, [service]);
   const value = useMemo<FinanceContextValue>(

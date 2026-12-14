@@ -10,7 +10,14 @@ export interface PaymentMethodRecord {
   isEnabled: boolean;
 }
 
-const KINDS: readonly PaymentMethodKind[] = ['cash', 'upi', 'debit_card', 'bank_transfer', 'other'];
+const KINDS: readonly PaymentMethodKind[] = [
+  'cash',
+  'upi',
+  'debit_card',
+  'bank_transfer',
+  'credit_card',
+  'other',
+];
 
 function toRecord(row: SqlRow): PaymentMethodRecord {
   const kind = KINDS.find((k) => k === readString(row, 'kind'));

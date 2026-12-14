@@ -74,6 +74,46 @@ Categories and subcategories are reporting labels on a transaction (Phase 4). Th
 - **Editing** a transaction replaces its journal entry and keeps the same transaction record. **Deleting** reverses the entry on its original date and marks the record `deleted`.
 - **Archived accounts and turned-off categories or payment methods** are refused for new transactions. Old transactions keep them.
 
+## 4b. Credit cards (Phase 5)
+
+Product decisions made on 14 December 2026:
+- **Statements** are created automatically when the statement day has passed, then reviewed.
+- **The minimum due** is entered from the bank's statement; until then the app shows an estimate.
+- **Cashback** is income.
+- **EMI interest** comes from the plan's schedule and is posted when its statement is reviewed.
+
+**What each card transaction does:**
+
+| Transaction | Ledger | Effect |
+| --- | --- | --- |
+| Purchase on a card (an expense on a card account) | Dr Expense, Cr Card | The expense is recorded once; the liability grows; no bank change |
+| Card payment, from bank or cash | Dr Card, Cr Bank | Not an expense |
+| Card charge (fee, interest, late fee, GST, EMI interest) | Dr Expense, Cr Card | |
+| Cashback | Dr Card, Cr Income | |
+| Refund to a card | Dr Card, Cr Expense | |
+
+The credit limit is never a ledger amount, so it is never counted as money or net worth.
+
+**Statement figures (calculated, never stored):**
+- **Owed** at a date: the card's natural ledger balance.
+- **Total due** on a statement: owed on the statement date − EMI principal billed on later statements.
+- **Paid**: card payments, plus refunds and cashback to the card, dated after the statement date (up to the next statement, or today).
+- **Still due**: total due − paid, never below 0.
+- **Unbilled**: owed now − EMI principal still to bill − still due.
+- **Available credit**: limit − owed now (MASTER_REQUIREMENTS §10).
+- **Minimum due**: the bank's figure once reviewed. Before that, an estimate: 5% of the non-EMI total, at least ₹200 (capped at the total), plus EMI due on the statement.
+- **Overdue**: still due > 0 after the due date, on the latest statement.
+
+**Cycles:** a statement closes at the end of its statement day; transactions dated on that day belong to it. A statement day past the end of a month uses the month's last day. The due date is the first due day after the statement date.
+
+**EMI:**
+- The purchase stays one expense.
+- The plan only spreads the principal across statements: each instalment's principal is billed on its statement date.
+- Interest and GST come from a reducing-balance schedule, computed with exact fractions; the last instalment absorbs rounding. They are posted as an `emi_interest` card charge when that statement is reviewed.
+- A plan can't be removed once any of its interest has been posted.
+
+**Review:** in one transaction, the review posts the bank's extra charges and the EMI interest (dated on the statement date) and records the minimum due. That due can't exceed the total.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.
@@ -91,6 +131,5 @@ All figures come from `AccountBalanceService`, which reads the ledger. No figure
 
 | Phase | Adds |
 | --- | --- |
-| 5 | Credit card statements and billing cycles, built on the card's ledger account |
 | 6 | Investments: cost basis, realised and unrealised gains, IPO blocked funds (never counted as holdings) |
 | 7 | Recurring and pending transactions (never posted until confirmed) |

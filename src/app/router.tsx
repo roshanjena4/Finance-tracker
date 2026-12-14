@@ -4,6 +4,9 @@ import type { RouteMeta } from '@/constants/navigation';
 import { AccountDetailScreen } from '@/features/accounts/AccountDetailScreen';
 import { AccountFormScreen } from '@/features/accounts/AccountFormScreen';
 import { AccountsScreen } from '@/features/accounts/AccountsScreen';
+import { CardDetailScreen } from '@/features/cards/CardDetailScreen';
+import { EmiPlanFormScreen } from '@/features/cards/EmiPlanFormScreen';
+import { StatementScreen } from '@/features/cards/StatementScreen';
 import { CategoriesScreen } from '@/features/settings/CategoriesScreen';
 import { PaymentMethodsScreen } from '@/features/settings/PaymentMethodsScreen';
 import { TransactionDetailScreen } from '@/features/transactions/TransactionDetailScreen';
@@ -38,6 +41,13 @@ export const routes: RouteObject[] = [
       { path: 'accounts/new', element: <AccountFormScreen />, handle: meta('New account', true) },
       { path: 'accounts/:id', element: <AccountDetailScreen />, handle: meta('Account', true) },
       { path: 'accounts/:id/edit', element: <AccountFormScreen />, handle: meta('Edit account', true) },
+      { path: 'cards/:id', element: <CardDetailScreen />, handle: meta('Credit card', true) },
+      {
+        path: 'cards/:id/statements/:statementId',
+        element: <StatementScreen />,
+        handle: meta('Statement', true),
+      },
+      { path: 'cards/:id/emi/new', element: <EmiPlanFormScreen />, handle: meta('Convert to EMI', true) },
       { path: 'investments', element: <InvestmentsScreen />, handle: meta('Investments') },
       { path: 'reports', element: <ReportsScreen />, handle: meta('Reports') },
       { path: 'settings', element: <SettingsScreen />, handle: meta('Settings', true) },

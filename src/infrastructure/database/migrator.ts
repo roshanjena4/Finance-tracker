@@ -54,13 +54,27 @@ export async function migrate(driver: SqlDriver, migrations: readonly Migration[
   let current = applied.length;
   for (const migration of migrations.slice(current)) {
     const checksum = await migrationChecksum(migration);
-    await driver.transaction(async (tx) => {
-      for (const statement of migration.statements) await tx.run(statement);
-      await tx.run(
-        'INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)',
-        [migration.version, migration.name, checksum, new Date().toISOString()],
-      );
-    });
+    // PRAGMA foreign_keys has no effect inside a transaction, so it is switched outside it.
+    if (migration.rebuildsTables) await driver.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      await driver.transaction(async (tx) => {
+        for (const statement of migration.statements) await tx.run(statement);
+        if (migration.rebuildsTables) {
+          const violations = await tx.query('PRAGMA foreign_key_check');
+          if (violations.length > 0) {
+            throw new MigrationError(
+              `Migration ${String(migration.version)} would break ${String(violations.length)} references.`,
+            );
+          }
+        }
+        await tx.run(
+          'INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)',
+          [migration.version, migration.name, checksum, new Date().toISOString()],
+        );
+      });
+    } finally {
+      if (migration.rebuildsTables) await driver.exec('PRAGMA foreign_keys = ON;');
+    }
     current = migration.version;
   }
   return Math.min(current, latestKnown);

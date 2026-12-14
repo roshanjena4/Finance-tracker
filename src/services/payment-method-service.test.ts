@@ -13,6 +13,7 @@ describe('PaymentMethodService', () => {
       'Debit card',
       'Bank transfer',
       'Other',
+      'Credit card',
     ]);
   });
 

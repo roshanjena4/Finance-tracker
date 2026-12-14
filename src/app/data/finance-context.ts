@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { AccountBalanceService } from '@/services/account-balance-service';
 import type { AccountService } from '@/services/account-service';
 import type { CategoryService } from '@/services/category-service';
+import type { CreditCardService } from '@/services/credit-card-service';
 import type { PaymentMethodService } from '@/services/payment-method-service';
 import type { TransactionService } from '@/services/transaction-service';
 
@@ -11,6 +12,7 @@ export interface FinanceServices {
   methods: PaymentMethodService;
   transactions: TransactionService;
   balances: AccountBalanceService;
+  cards: CreditCardService;
 }
 
 export interface FinanceContextValue {

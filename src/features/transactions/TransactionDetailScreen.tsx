@@ -14,7 +14,13 @@ import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
 import { TransferIcon } from '@/components/finance/transfer-icon';
-import { TYPE_LABEL, amountKindFor, transactionTitle } from '@/components/finance/labels';
+import {
+  CHARGE_LABEL,
+  TYPE_LABEL,
+  amountKindFor,
+  deleteEffect,
+  transactionTitle,
+} from '@/components/finance/labels';
 import { formatINR } from '@/domain/money/money';
 import type { AttachmentRecord } from '@/services/transaction-service';
 import {
@@ -68,11 +74,16 @@ export function TransactionDetailScreen() {
   const rows: [string, string][] = [
     ['Date', formatDate(t.date)],
     [
-      t.type === 'transfer' ? 'From' : t.type === 'income' || t.type === 'refund' ? 'Into' : 'Paid from',
+      t.type === 'transfer' || t.type === 'card_payment'
+        ? 'From'
+        : t.type === 'income' || t.type === 'refund' || t.type === 'cashback'
+          ? 'Into'
+          : 'Paid from',
       t.accountName,
     ],
   ];
-  if (t.toAccountName) rows.push(['To', t.toAccountName]);
+  if (t.toAccountName) rows.push([t.type === 'card_payment' ? 'Card' : 'To', t.toAccountName]);
+  if (t.chargeKind) rows.push(['Charge', CHARGE_LABEL[t.chargeKind]]);
   if (t.categoryName)
     rows.push([
       'Category',
@@ -86,7 +97,7 @@ export function TransactionDetailScreen() {
   return (
     <div className="grid gap-6 pb-8">
       <header className="flex items-center gap-4 pt-2">
-        {t.type === 'transfer' ? (
+        {t.type === 'transfer' || t.type === 'card_payment' ? (
           <CategoryGlyph icon={null} color={null} size="lg" override={TransferIcon} />
         ) : (
           <CategoryGlyph icon={t.categoryIcon} color={t.categoryColor} size="lg" />
@@ -290,12 +301,8 @@ export function TransactionDetailScreen() {
             });
         }}
       >
-        {t.type === 'transfer'
-          ? `${formatINR(t.amount)} goes back from ${t.toAccountName ?? 'the destination'} to ${t.accountName}.`
-          : t.type === 'income' || t.type === 'refund'
-            ? `${t.accountName} goes down by ${formatINR(t.amount)}.`
-            : `${t.accountName} goes back up by ${formatINR(t.amount)}.`}{' '}
-        It is removed from {formatDate(t.date)} in your reports and kept in the history.
+        {deleteEffect(t, formatINR)} It is removed from {formatDate(t.date)} in your reports and kept in the
+        history.
       </ConfirmDialog>
 
       <ConfirmDialog

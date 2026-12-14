@@ -109,8 +109,10 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | 1 | security-foundation | 2 | Implemented, tested (sql.js); on-device SQLCipher not yet verified |
 | 2 | ledger | 3 | Implemented, tested (sql.js) |
 | 3 | accounts-transactions | 4 | Implemented, tested (sql.js) |
+| 4 | credit-cards | 5 | Implemented, tested (sql.js), including an upgrade from version 3 with data |
 
 Migration rules, as implemented:
+- **Table rebuilds** (SQLite cannot change constraints in place) set `rebuildsTables: true`. The migrator then follows SQLite's documented procedure: `PRAGMA foreign_keys = OFF` outside the transaction, then create the new table, copy, drop, rename, and recreate the indexes. `PRAGMA foreign_key_check` must return nothing before commit, and foreign keys are switched back on afterwards, even on failure. Triggers that refer to a rebuilt table are dropped and recreated from their original text.
 - Every migration runs in a transaction together with its `schema_migrations` row, so a failed upgrade leaves the previous version intact (tested).
 - A SHA-256 checksum of each applied migration is stored. If an applied migration has changed, the app refuses to open the data (tested).
 - If the database holds a version newer than the app knows, the app refuses to open it rather than risk damage (tested).
@@ -391,6 +393,85 @@ Relationships added in Phase 4:
 - transactions 1–n transaction_participants n–1 people
 - transactions 1–n transaction_attachments 1–1 attachments
 - refunds n–1 transactions
+
+## Phase 5 changes (migration 4)
+
+The following tables were rebuilt:
+
+- **accounts**
+  - `kind` and `account_type` also allow `credit_card`.
+  - New columns:
+
+    | Column | Type | Constraints / notes |
+    | --- | --- | --- |
+    | credit_limit_paise | INTEGER NULL | 1 to ₹99,99,99,99,999.99 |
+    | statement_day | INTEGER NULL | 1–31; months shorter than the day use their last day |
+    | due_day | INTEGER NULL | 1–31 |
+    | payment_source_account_id | INTEGER NULL | FK → accounts ON DELETE SET NULL; never itself |
+
+  - CHECK: the three card fields are set if and only if the kind is `credit_card`; a payment source only on cards.
+  - A card's `opening_balance_paise` is the amount **owed** (as people read it). Its ledger account is a liability (`credit_card`).
+- **payment_methods**
+  - `kind` also allows `credit_card`.
+  - Seeded "Credit card".
+- **transactions**
+  - `type` also allows `card_payment` (bank or cash → card; `to_account_id` is the card; no category), `card_charge` and `cashback`.
+  - New `charge_kind` (annual_fee, interest, late_fee, gst, emi_interest, other): set if and only if the type is `card_charge`.
+
+Seeded category: "Cashback & rewards" (income). Cashback counts as income (product decision, 14 December 2026).
+
+## card_statements
+
+One row per closed billing cycle. **Totals are not stored.** They are calculated from the ledger every time, so they can't drift from it. Status: **Implemented, tested.**
+
+| Column | Type | Null | Constraints / notes |
+| --- | --- | --- | --- |
+| id | INTEGER PK | NOT NULL | |
+| card_account_id | INTEGER | NOT NULL | FK → accounts ON DELETE RESTRICT |
+| period_start, period_end | TEXT | NOT NULL | YYYY-MM-DD; start ≤ end; UNIQUE (card, period_end) |
+| due_date | TEXT | NOT NULL | after period_end (CHECK) |
+| minimum_due_paise | INTEGER | NULL | the bank's figure, entered at review; NULL means the app shows an estimate |
+| reviewed_at | TEXT | NULL | set when the person confirms the statement |
+| created_at | TEXT | NOT NULL | |
+
+## emi_plans and emi_installments
+
+Status: **Implemented, tested.**
+
+emi_plans:
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| card_account_id | INTEGER | FK → accounts |
+| description | TEXT | 1–100 |
+| principal_paise | INTEGER | > 0 |
+| months | INTEGER | 1–120 |
+| annual_rate_bps | INTEGER | 0–10000 (0 = no-cost EMI) |
+| gst_rate_bps | INTEGER | 0–5000 |
+| first_statement_date | TEXT | date |
+| purchase_transaction_id | INTEGER NULL | FK → transactions ON DELETE SET NULL |
+
+emi_installments:
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| plan_id | INTEGER | FK → emi_plans ON DELETE CASCADE |
+| number | INTEGER | UNIQUE (plan_id, number) |
+| statement_date | TEXT | indexed |
+| principal_paise, interest_paise, gst_paise | INTEGER | ≥ 0 |
+| charge_transaction_id | INTEGER NULL | UNIQUE; FK → transactions; the card charge that recorded this instalment's interest and GST |
+
+## card_reward_entries
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| card_account_id | INTEGER | FK → accounts |
+| entry_date | TEXT | date |
+| points | INTEGER | non-zero; negative when points are used |
+| note | TEXT NULL | ≤ 200 |
+| created_at | TEXT | |
+
+Points are a count, not money. Redeeming points as cashback is recorded as a cashback transaction.
 
 ## Planned tables
 

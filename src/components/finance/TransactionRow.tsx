@@ -17,9 +17,11 @@ export function TransactionRow({ transaction: t }: { transaction: TransactionRec
   const meta =
     t.type === 'transfer'
       ? `From ${t.accountName}, ${t.paymentMethodName}`
-      : title === t.categoryName
-        ? `${t.accountName}, ${t.paymentMethodName}`
-        : `${category}, ${t.accountName}`;
+      : t.type === 'card_payment'
+        ? `From ${t.accountName}, ${t.paymentMethodName}`
+        : title === t.categoryName
+          ? `${t.accountName}, ${t.paymentMethodName}`
+          : `${category}, ${t.accountName}`;
 
   return (
     <Link
@@ -30,7 +32,7 @@ export function TransactionRow({ transaction: t }: { transaction: TransactionRec
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
       )}
     >
-      {t.type === 'transfer' ? (
+      {t.type === 'transfer' || t.type === 'card_payment' ? (
         <CategoryGlyph icon={null} color={null} override={TransferIcon} />
       ) : (
         <CategoryGlyph icon={t.categoryIcon} color={t.categoryColor} />

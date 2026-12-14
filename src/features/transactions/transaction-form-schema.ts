@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { parseRupeesToPaise } from '@/domain/money/money';
 import { currencyErrorMessage } from '@/components/forms/currency-input';
 
-export type FormType = 'expense' | 'income' | 'transfer' | 'refund';
+export type FormType =
+  'expense' | 'income' | 'transfer' | 'refund' | 'card_payment' | 'card_charge' | 'cashback';
 
 const amountText = z.string().superRefine((text, ctx) => {
   const parsed = parseRupeesToPaise(text);
@@ -13,7 +14,8 @@ const amountText = z.string().superRefine((text, ctx) => {
 /** The form keeps amounts as typed text; they become whole paise only when saved. */
 export const transactionFormSchema = z
   .object({
-    type: z.enum(['expense', 'income', 'transfer', 'refund']),
+    type: z.enum(['expense', 'income', 'transfer', 'refund', 'card_payment', 'card_charge', 'cashback']),
+    chargeKind: z.enum(['annual_fee', 'interest', 'late_fee', 'gst', 'emi_interest', 'other']),
     amount: amountText,
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.'),
     accountId: z.number({ error: 'Choose an account.' }).nullable(),
@@ -33,9 +35,13 @@ export const transactionFormSchema = z
       ctx.addIssue({ code: 'custom', path: ['accountId'], message: 'Choose an account.' });
     if (v.paymentMethodId === null)
       ctx.addIssue({ code: 'custom', path: ['paymentMethodId'], message: 'Choose how you paid.' });
-    if (v.type === 'transfer') {
+    if (v.type === 'transfer' || v.type === 'card_payment') {
       if (v.toAccountId === null)
-        ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'Choose where the money goes.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['toAccountId'],
+          message: v.type === 'card_payment' ? 'Choose the card.' : 'Choose where the money goes.',
+        });
       else if (v.toAccountId === v.accountId)
         ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'Choose a different account.' });
     } else if (v.type !== 'refund' && v.categoryId === null) {

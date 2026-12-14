@@ -1,4 +1,4 @@
-import { Landmark, Plus, Wallet } from 'lucide-react';
+import { CreditCard, Landmark, Plus, Wallet } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '@/app/data/use-load';
 import { AmountText } from '@/components/common/AmountText';
@@ -12,7 +12,14 @@ import { AddFab } from '@/components/layout/AddFab';
 const KINDS = [
   { value: 'bank' as const, label: 'Bank' },
   { value: 'cash' as const, label: 'Cash' },
+  { value: 'credit_card' as const, label: 'Credit cards' },
 ];
+
+const NOUN = {
+  bank: { many: 'bank accounts', one: 'bank account', total: 'Total in bank accounts', icon: Landmark },
+  cash: { many: 'cash accounts', one: 'cash account', total: 'Total in cash', icon: Wallet },
+  credit_card: { many: 'credit cards', one: 'credit card', total: 'Total owed on cards', icon: CreditCard },
+} as const;
 
 const linkButton =
   'inline-flex min-h-[var(--control-h-compact)] items-center gap-1 rounded-pill px-3 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -20,7 +27,9 @@ const linkButton =
 /** Bank and cash accounts with their balances (credit cards arrive in Phase 5). */
 export function AccountsScreen() {
   const [params, setParams] = useSearchParams();
-  const kind = params.get('kind') === 'cash' ? 'cash' : 'bank';
+  const param = params.get('kind');
+  const kind = param === 'cash' || param === 'credit_card' ? param : 'bank';
+  const noun = NOUN[kind];
   const accounts = useLoad((s) => s.accounts.list(), []);
 
   return (
@@ -51,24 +60,26 @@ export function AccountsScreen() {
               <>
                 {active.length > 0 ? (
                   <div className="flex items-baseline justify-between gap-4 border-b border-rule pb-3">
-                    <span className="text-sm text-muted">
-                      Total in {kind === 'bank' ? 'bank accounts' : 'cash'}
-                    </span>
+                    <span className="text-sm text-muted">{noun.total}</span>
                     <AmountText value={total} size="headline" />
                   </div>
                 ) : null}
                 {ofKind.length === 0 ? (
                   <EmptyState
-                    icon={kind === 'bank' ? <Landmark /> : <Wallet />}
-                    title={kind === 'bank' ? 'No bank accounts yet' : 'No cash accounts yet'}
+                    icon={<noun.icon />}
+                    title={`No ${noun.many} yet`}
                     action={
                       <Link to={`/accounts/new?kind=${kind}`} className={linkButton}>
                         <Plus className="size-4" aria-hidden="true" />
-                        Add {kind === 'bank' ? 'a bank account' : 'a cash account'}
+                        Add a {noun.one}
                       </Link>
                     }
                   >
-                    <p>Add an account with its current balance to start recording transactions.</p>
+                    <p>
+                      {kind === 'credit_card'
+                        ? 'Add a card with its limit and billing days to track what you owe and when it is due.'
+                        : 'Add an account with its current balance to start recording transactions.'}
+                    </p>
                   </EmptyState>
                 ) : (
                   <>
@@ -81,7 +92,7 @@ export function AccountsScreen() {
                     </ul>
                     <Link to={`/accounts/new?kind=${kind}`} className={`${linkButton} justify-self-start`}>
                       <Plus className="size-4" aria-hidden="true" />
-                      Add {kind === 'bank' ? 'bank account' : 'cash account'}
+                      Add {noun.one}
                     </Link>
                     {archived.length > 0 ? (
                       <details className="group">

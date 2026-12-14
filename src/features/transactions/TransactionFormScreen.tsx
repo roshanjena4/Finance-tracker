@@ -16,13 +16,14 @@ import { useSnackbar } from '@/components/common/snackbar-context';
 import { Switch } from '@/components/common/Switch';
 import { Tabs } from '@/components/common/Tabs';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
+import { CHARGE_LABEL } from '@/components/finance/labels';
 import { CurrencyField } from '@/components/forms/CurrencyField';
 import { regroupRupees } from '@/components/forms/currency-input';
 import { PickerField, type PickerOption } from '@/components/forms/PickerField';
 import { TextAreaField } from '@/components/forms/TextAreaField';
 import { TextField } from '@/components/forms/TextField';
 import { formatINR, groupIndian, parseRupeesToPaise } from '@/domain/money/money';
-import { methodFitsAccount, type TransactionInput } from '@/domain/transactions/types';
+import { accountKindsFor, methodFitsAccount, type TransactionInput } from '@/domain/transactions/types';
 import type { TransactionRecord } from '@/services/transaction-service';
 import {
   ATTACHMENT_MIME_TYPES,
@@ -34,6 +35,11 @@ import { cn } from '@/utils/cn';
 import { todayLocal } from '@/utils/dates';
 import { transactionFormSchema, type FormType, type TransactionFormValues } from './transaction-form-schema';
 import { useReferenceData } from './use-reference-data';
+
+const CHARGE_OPTIONS = (['annual_fee', 'interest', 'late_fee', 'gst', 'other'] as const).map((k) => ({
+  value: k,
+  label: CHARGE_LABEL[k],
+}));
 
 function paiseToText(paise: number): string {
   return `${groupIndian(String(Math.trunc(paise / 100)))}.${String(paise % 100).padStart(2, '0')}`;
@@ -53,6 +59,7 @@ function valuesFrom(detail: TransactionDetail): TransactionFormValues {
     description: t.description ?? '',
     merchant: t.merchant ?? '',
     notes: t.notes ?? '',
+    chargeKind: t.chargeKind ?? 'other',
     shared: t.type === 'shared_expense',
     shares: detail.participants.map((p) => ({ personName: p.name, amount: paiseToText(p.amount) })),
   };
@@ -70,6 +77,7 @@ function blankValues(type: FormType): TransactionFormValues {
     description: '',
     merchant: '',
     notes: '',
+    chargeKind: 'other',
     shared: false,
     shares: [],
   };
@@ -92,11 +100,13 @@ function toInput(v: TransactionFormValues, refundOf: TransactionRecord | null): 
     if (!refundOf) throw new Error('Missing the expense being refunded.');
     return { ...base, type: 'refund', refundOfId: refundOf.id };
   }
-  if (v.type === 'transfer') {
+  if (v.type === 'transfer' || v.type === 'card_payment') {
     if (v.toAccountId === null) throw new Error('Missing destination.');
-    return { ...base, type: 'transfer', toAccountId: v.toAccountId };
+    return { ...base, type: v.type, toAccountId: v.toAccountId };
   }
   if (v.categoryId === null) throw new Error('Missing category.');
+  if (v.type === 'card_charge')
+    return { ...base, type: 'card_charge', categoryId: v.categoryId, chargeKind: v.chargeKind };
   if (v.type === 'expense' && v.shared) {
     return {
       ...base,
@@ -112,7 +122,14 @@ function toInput(v: TransactionFormValues, refundOf: TransactionRecord | null): 
 }
 
 function isFormType(value: string | null): value is FormType {
-  return value === 'expense' || value === 'income' || value === 'transfer';
+  return (
+    value === 'expense' ||
+    value === 'income' ||
+    value === 'transfer' ||
+    value === 'card_payment' ||
+    value === 'card_charge' ||
+    value === 'cashback'
+  );
 }
 
 /** New, edit and refund (UI_DESIGN_GUIDELINES §20). */
@@ -121,6 +138,7 @@ export function TransactionFormScreen() {
   const [params] = useSearchParams();
   const editId = id ? Number(id) : null;
   const typeParam = params.get('type');
+  const cardParam = params.get('card');
   const refundParam = params.get('refundOf');
   const reference = useReferenceData();
   const existing = useLoad(async (s) => (editId !== null ? s.transactions.get(editId) : null), [editId]);
@@ -154,6 +172,7 @@ export function TransactionFormScreen() {
           existing={existing.data}
           refundOfDetail={original}
           initialType={isFormType(typeParam) ? typeParam : 'expense'}
+          initialCardId={cardParam ? Number(cardParam) : null}
         />
       )}
     </WithOriginal>
@@ -194,11 +213,13 @@ function TransactionForm({
   existing,
   refundOfDetail,
   initialType,
+  initialCardId,
 }: {
   reference: Reference;
   existing: TransactionDetail | null;
   refundOfDetail: TransactionDetail | null;
   initialType: FormType;
+  initialCardId: number | null;
 }) {
   const refundOf: TransactionRecord | null = refundOfDetail?.transaction ?? null;
   const { services, changed } = useFinance();
@@ -228,9 +249,23 @@ function TransactionForm({
           `Refund: ${refundOf.merchant ?? refundOf.description ?? refundOf.categoryName ?? ''}`.trim(),
       };
     }
-    const allowed: FormType[] = ['expense', 'income', 'transfer'];
-    return blankValues(allowed.includes(initialType) ? initialType : 'expense');
-  }, [existing, refundOf, initialType]);
+    const blank = blankValues(initialType === 'refund' ? 'expense' : initialType);
+    const card =
+      initialCardId !== null
+        ? reference.accounts.find((a) => a.id === initialCardId && a.kind === 'credit_card')
+        : undefined;
+    if (!card) return blank;
+    // Opened from a card: pay it, or charge or credit it.
+    if (initialType === 'card_payment') {
+      return {
+        ...blank,
+        toAccountId: card.id,
+        accountId: card.paymentSourceAccountId,
+        ...(card.balance > 0 ? { amount: paiseToText(card.balance) } : {}),
+      };
+    }
+    return { ...blank, accountId: card.id };
+  }, [existing, refundOf, initialType, initialCardId, reference.accounts]);
 
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -259,14 +294,21 @@ function TransactionForm({
   const methodById = new Map(reference.methods.map((m) => [m.id, m]));
   const selectedAccount = accountId !== null ? accountById.get(accountId) : undefined;
 
-  const accountOptions: PickerOption<number>[] = activeAccounts.map((a) => ({
-    value: a.id,
-    label: a.name,
-    detail:
-      a.kind === 'bank'
+  const describe = (a: (typeof activeAccounts)[number]) =>
+    a.kind === 'credit_card'
+      ? `Card, ${formatINR(a.balance)} owed`
+      : a.kind === 'bank'
         ? `${a.bankName ?? ''}, balance ${formatINR(a.balance)}`
-        : `Cash, balance ${formatINR(a.balance)}`,
-  }));
+        : `Cash, balance ${formatINR(a.balance)}`;
+  const optionsFor = (role: 'account' | 'to'): PickerOption<number>[] =>
+    activeAccounts
+      .filter((a) =>
+        accountKindsFor(type === 'expense' && shared ? 'shared_expense' : type, role).includes(a.kind),
+      )
+      .map((a) => ({ value: a.id, label: a.name, detail: describe(a) }));
+  const accountOptions = optionsFor('account');
+  const toAccountOptions = optionsFor('to');
+  const hasCards = reference.accounts.some((a) => a.kind === 'credit_card' && a.isActive);
   const methodOptions: PickerOption<number>[] = reference.methods
     .filter(
       (m) =>
@@ -280,7 +322,7 @@ function TransactionForm({
         ? { detail: `Linked to ${accountById.get(m.defaultAccountId)?.name ?? 'an account'}` }
         : {}),
     }));
-  const categoryKind = type === 'income' ? 'income' : 'expense';
+  const categoryKind = type === 'income' || type === 'cashback' ? 'income' : 'expense';
   const categoryOptions: PickerOption<number>[] = reference.categories
     .filter((c) => c.kind === categoryKind)
     .flatMap((c) => [c, ...c.children.map((child) => ({ ...child, indentParent: c.name }))])
@@ -366,11 +408,14 @@ function TransactionForm({
     }
   };
 
-  const typeOptions = [
-    { value: 'expense' as const, label: 'Expense' },
-    { value: 'income' as const, label: 'Income' },
-    { value: 'transfer' as const, label: 'Transfer' },
+  const typeOptions: { value: FormType; label: string }[] = [
+    { value: 'expense', label: 'Expense' },
+    { value: 'income', label: 'Income' },
+    { value: 'transfer', label: 'Transfer' },
+    ...(hasCards || type === 'card_payment' ? [{ value: 'card_payment' as const, label: 'Card bill' }] : []),
   ];
+  // Charges and cashback are opened from a card's page; they show a heading instead of tabs.
+  const fixedHeading = type === 'card_charge' ? 'Card charge' : type === 'cashback' ? 'Cashback' : null;
   const refundable = refundOfDetail
     ? refundOfDetail.transaction.amount -
       refundOfDetail.participants.reduce((s, p) => s + p.amount, 0) -
@@ -391,6 +436,8 @@ function TransactionForm({
             : 'an expense'}
           {refundable !== null ? `. Up to ${formatINR(refundable)} can be refunded.` : '.'}
         </Banner>
+      ) : fixedHeading ? (
+        <h2 className="text-md">{fixedHeading}</h2>
       ) : (
         <Controller
           control={control}
@@ -404,6 +451,8 @@ function TransactionForm({
                 field.onChange(next);
                 if (next !== 'expense') setValue('shared', false);
                 setValue('categoryId', null);
+                setValue('accountId', null);
+                setValue('toAccountId', null);
               }}
             />
           )}
@@ -465,7 +514,26 @@ function TransactionForm({
         )}
       />
 
-      {type !== 'transfer' && type !== 'refund' ? (
+      {type === 'card_charge' ? (
+        <Controller
+          control={control}
+          name="chargeKind"
+          render={({ field }) => (
+            <PickerField
+              label="Kind of charge"
+              required
+              searchable={false}
+              options={CHARGE_OPTIONS}
+              value={field.value}
+              onChange={(v) => {
+                field.onChange(v);
+              }}
+            />
+          )}
+        />
+      ) : null}
+
+      {type !== 'transfer' && type !== 'refund' && type !== 'card_payment' ? (
         <Controller
           control={control}
           name="categoryId"
@@ -492,9 +560,13 @@ function TransactionForm({
             label={
               type === 'transfer'
                 ? 'From account'
-                : type === 'income' || type === 'refund'
-                  ? 'Into account'
-                  : 'Paid from'
+                : type === 'card_payment'
+                  ? 'Pay from'
+                  : type === 'card_charge' || type === 'cashback'
+                    ? 'Card'
+                    : type === 'income' || type === 'refund'
+                      ? 'Into account'
+                      : 'Paid from'
             }
             required
             options={accountOptions}
@@ -507,15 +579,15 @@ function TransactionForm({
         )}
       />
 
-      {type === 'transfer' ? (
+      {type === 'transfer' || type === 'card_payment' ? (
         <Controller
           control={control}
           name="toAccountId"
           render={({ field, fieldState }) => (
             <PickerField
-              label="To account"
+              label={type === 'card_payment' ? 'Card' : 'To account'}
               required
-              options={accountOptions.filter((o) => o.value !== accountId)}
+              options={toAccountOptions.filter((o) => o.value !== accountId)}
               value={field.value}
               onChange={(v) => {
                 field.onChange(v);
@@ -677,7 +749,7 @@ function TransactionForm({
             <TextField label="Description" autoComplete="off" {...field} error={fieldState.error?.message} />
           )}
         />
-        {type !== 'transfer' ? (
+        {type !== 'transfer' && type !== 'card_payment' ? (
           <Controller
             control={control}
             name="merchant"

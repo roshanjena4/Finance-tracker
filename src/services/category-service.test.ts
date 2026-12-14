@@ -1,10 +1,11 @@
 import { createFinance } from '@/test-utils/finance';
 
 describe('CategoryService', () => {
-  it('provides the eight default categories from the requirements', async () => {
+  it('provides the eight default categories from the requirements, plus cashback (Phase 5)', async () => {
     const f = await createFinance();
     expect((await f.categories.tree()).map((c) => c.name)).toEqual([
       'Income',
+      'Cashback & rewards',
       'Housing & Utilities',
       'Food & Dining',
       'Transportation',

@@ -25,7 +25,8 @@ export function findTransactionProblem(input: TransactionInput): TransactionProb
   if ((input.description?.length ?? 0) > LIMITS.description) return 'text-too-long';
   if ((input.merchant?.length ?? 0) > LIMITS.merchant) return 'text-too-long';
   if ((input.notes?.length ?? 0) > LIMITS.notes) return 'text-too-long';
-  if (input.type === 'transfer' && input.accountId === input.toAccountId) return 'same-account';
+  if ((input.type === 'transfer' || input.type === 'card_payment') && input.accountId === input.toAccountId)
+    return 'same-account';
   if (input.type === 'shared_expense') {
     if (input.shares.length === 0) return 'no-shares';
     const names = new Set<string>();

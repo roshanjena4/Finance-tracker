@@ -1,11 +1,29 @@
 import type { LedgerDate } from '@/domain/accounting/types';
 import type { Paise } from '@/domain/money/money';
 
-export type AccountKind = 'bank' | 'cash';
+export type AccountKind = 'bank' | 'cash' | 'credit_card';
 export type BankAccountType = 'savings' | 'current' | 'salary' | 'other';
-export type PaymentMethodKind = 'cash' | 'upi' | 'debit_card' | 'bank_transfer' | 'other';
+export type PaymentMethodKind = 'cash' | 'upi' | 'debit_card' | 'bank_transfer' | 'credit_card' | 'other';
 export type CategoryKind = 'income' | 'expense';
-export type TransactionType = 'income' | 'expense' | 'transfer' | 'refund' | 'shared_expense';
+export type TransactionType =
+  | 'income'
+  | 'expense'
+  | 'transfer'
+  | 'refund'
+  | 'shared_expense'
+  | 'card_payment'
+  | 'card_charge'
+  | 'cashback';
+
+export type ChargeKind = 'annual_fee' | 'interest' | 'late_fee' | 'gst' | 'emi_interest' | 'other';
+export const CHARGE_KINDS: readonly ChargeKind[] = [
+  'annual_fee',
+  'interest',
+  'late_fee',
+  'gst',
+  'emi_interest',
+  'other',
+];
 
 export const CATEGORY_COLORS = [
   'cat-1',
@@ -45,7 +63,19 @@ export type TransactionInput =
       /** What each other person owes; the rest is the person's own expense. */
       shares: { personName: string; amount: Paise }[];
     })
-  | (Base & { type: 'refund'; amount: Paise; accountId: number; refundOfId: number });
+  | (Base & { type: 'refund'; amount: Paise; accountId: number; refundOfId: number })
+  /** Paying a card bill from a bank or cash account. Not an expense. */
+  | (Base & { type: 'card_payment'; amount: Paise; accountId: number; toAccountId: number })
+  /** A fee, interest or other charge billed to a card. An expense. */
+  | (Base & {
+      type: 'card_charge';
+      amount: Paise;
+      accountId: number;
+      categoryId: number;
+      chargeKind: ChargeKind;
+    })
+  /** Cashback credited to a card. Income (product decision, 14 December 2026). */
+  | (Base & { type: 'cashback'; amount: Paise; accountId: number; categoryId: number });
 
 /**
  * Which payment methods can move money in which account (MASTER_REQUIREMENTS §6):
@@ -55,11 +85,35 @@ export type TransactionInput =
 export function methodFitsAccount(method: PaymentMethodKind, account: AccountKind): boolean {
   if (method === 'other') return true;
   if (method === 'cash') return account === 'cash';
+  if (method === 'credit_card') return account === 'credit_card';
   return account === 'bank';
 }
 
+/**
+ * Which kinds of account each transaction may use (MASTER_REQUIREMENTS §7, §10): a card is spent
+ * on, refunded to, charged and credited with cashback, and paid from a bank or cash account. Income
+ * and transfers move between bank and cash accounts only.
+ */
+export function accountKindsFor(type: TransactionType, role: 'account' | 'to'): readonly AccountKind[] {
+  if (role === 'to')
+    return type === 'card_payment' ? ['credit_card'] : type === 'transfer' ? ['bank', 'cash'] : [];
+  switch (type) {
+    case 'income':
+    case 'transfer':
+    case 'card_payment':
+      return ['bank', 'cash'];
+    case 'card_charge':
+    case 'cashback':
+      return ['credit_card'];
+    case 'expense':
+    case 'refund':
+    case 'shared_expense':
+      return ['bank', 'cash', 'credit_card'];
+  }
+}
+
 export function categoryKindFor(type: TransactionType): CategoryKind | null {
-  if (type === 'income') return 'income';
-  if (type === 'transfer') return null;
+  if (type === 'income' || type === 'cashback') return 'income';
+  if (type === 'transfer' || type === 'card_payment') return null;
   return 'expense';
 }

@@ -1,4 +1,4 @@
-import type { TransactionType } from '@/domain/transactions/types';
+import { CHARGE_KINDS, type ChargeKind, type TransactionType } from '@/domain/transactions/types';
 import { DatabaseError, type SqlExecutor, type SqlRow, type SqlValue } from '../driver';
 import { readInteger, readNullableInteger, readNullableString, readString } from '../rows';
 
@@ -21,6 +21,9 @@ export interface TransactionRecord {
   paymentMethodId: number;
   paymentMethodName: string;
   refundOfId: number | null;
+  chargeKind: ChargeKind | null;
+  /** The kind of the main account (a card for purchases on a card). */
+  accountKind: 'bank' | 'cash' | 'credit_card';
   description: string | null;
   merchant: string | null;
   notes: string | null;
@@ -39,6 +42,7 @@ export interface TransactionWrite {
   categoryId: number | null;
   paymentMethodId: number;
   refundOfId: number | null;
+  chargeKind: ChargeKind | null;
   description: string | null;
   merchant: string | null;
   notes: string | null;
@@ -57,10 +61,20 @@ export interface TransactionFilter {
   search?: string;
 }
 
-const TYPES: readonly TransactionType[] = ['income', 'expense', 'transfer', 'refund', 'shared_expense'];
+const TYPES: readonly TransactionType[] = [
+  'income',
+  'expense',
+  'transfer',
+  'refund',
+  'shared_expense',
+  'card_payment',
+  'card_charge',
+  'cashback',
+];
 
 const SELECT = `
   SELECT t.id, t.type, t.status, t.journal_entry_id, t.transaction_date, t.amount_paise, t.account_id, a.name AS account_name,
+         a.kind AS account_kind, t.charge_kind,
          t.to_account_id, ta.name AS to_account_name, t.category_id, c.name AS category_name, pc.name AS category_parent_name,
          c.icon AS category_icon, c.color AS category_color, t.payment_method_id, pm.name AS payment_method_name,
          t.refund_of_transaction_id, t.description, t.merchant, t.notes, t.created_at, t.updated_at,
@@ -96,6 +110,9 @@ function toRecord(row: SqlRow): TransactionRecord {
     paymentMethodId: readInteger(row, 'payment_method_id'),
     paymentMethodName: readString(row, 'payment_method_name'),
     refundOfId: readNullableInteger(row, 'refund_of_transaction_id'),
+    chargeKind: CHARGE_KINDS.find((k) => k === readNullableString(row, 'charge_kind')) ?? null,
+    accountKind:
+      (['bank', 'cash', 'credit_card'] as const).find((k) => k === readString(row, 'account_kind')) ?? 'bank',
     description: readNullableString(row, 'description'),
     merchant: readNullableString(row, 'merchant'),
     notes: readNullableString(row, 'notes'),
@@ -116,8 +133,8 @@ export class TransactionRepository {
   async insert(input: TransactionWrite & { now: string }): Promise<number> {
     const result = await this.db.run(
       `INSERT INTO transactions (type, status, journal_entry_id, transaction_date, amount_paise, account_id, to_account_id,
-         category_id, payment_method_id, refund_of_transaction_id, description, merchant, notes, created_at, updated_at)
-       VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         category_id, payment_method_id, refund_of_transaction_id, charge_kind, description, merchant, notes, created_at, updated_at)
+       VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.type,
         input.journalEntryId,
@@ -128,6 +145,7 @@ export class TransactionRepository {
         input.categoryId,
         input.paymentMethodId,
         input.refundOfId,
+        input.chargeKind,
         input.description,
         input.merchant,
         input.notes,
@@ -142,7 +160,7 @@ export class TransactionRepository {
   async update(id: number, input: TransactionWrite & { now: string }): Promise<void> {
     await this.db.run(
       `UPDATE transactions SET type = ?, journal_entry_id = ?, transaction_date = ?, amount_paise = ?, account_id = ?,
-         to_account_id = ?, category_id = ?, payment_method_id = ?, refund_of_transaction_id = ?, description = ?,
+         to_account_id = ?, category_id = ?, payment_method_id = ?, refund_of_transaction_id = ?, charge_kind = ?, description = ?,
          merchant = ?, notes = ?, updated_at = ?
        WHERE id = ? AND status = 'active'`,
       [
@@ -155,6 +173,7 @@ export class TransactionRepository {
         input.categoryId,
         input.paymentMethodId,
         input.refundOfId,
+        input.chargeKind,
         input.description,
         input.merchant,
         input.notes,

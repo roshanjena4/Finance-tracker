@@ -16,14 +16,17 @@ function useRouteMeta(): RouteMeta {
 /** Top bar, the screen, and the main navigation. Screens render only their content. */
 export function AppShell() {
   const meta = useRouteMeta();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const inSettings = pathname === '/settings' || pathname.startsWith('/settings/');
+  // The account form serves cards too; name it for what is being added.
+  const isCardForm = pathname === '/accounts/new' && search.includes('kind=credit_card');
+  const title = isCardForm ? 'New card' : meta.title;
   useAndroidBackButton();
 
   return (
     <div className="min-h-dvh wide:pl-[var(--rail-w)]">
       <MainNav variant="rail" />
-      <TopBar title={meta.title} back={meta.back ?? false} showSettings={!inSettings} />
+      <TopBar title={title} back={meta.back ?? false} showSettings={!inSettings} />
       <main
         id="main"
         className="mx-auto w-full max-w-[var(--list-max)] px-[var(--screen-pad)] pb-[calc(var(--navbar-h)+env(safe-area-inset-bottom,0px)+var(--space-xl))] pt-2 wide:pb-[var(--space-xl)]"

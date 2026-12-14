@@ -31,6 +31,8 @@ export function isRouteMeta(value: unknown): value is RouteMeta {
 /** The tab a path belongs to: its first segment ("/accounts/12" belongs to "/accounts"). */
 export function tabForPath(pathname: string): string | undefined {
   if (pathname === '/') return '/';
-  const first = `/${pathname.split('/')[1] ?? ''}`;
+  const segment = pathname.split('/')[1] ?? '';
+  // Card screens live under the Accounts tab.
+  const first = segment === 'cards' ? '/accounts' : `/${segment}`;
   return TABS.find((tab) => tab.path === first)?.path;
 }

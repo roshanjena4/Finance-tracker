@@ -21,12 +21,15 @@ const KIND_LABEL: Record<PaymentMethodKind, string> = {
   upi: 'UPI app',
   debit_card: 'Debit card',
   bank_transfer: 'Bank transfer',
+  credit_card: 'Credit card',
   other: 'Other',
 };
-const KIND_OPTIONS = (['upi', 'debit_card', 'bank_transfer', 'cash', 'other'] as const).map((k) => ({
-  value: k,
-  label: KIND_LABEL[k],
-}));
+const KIND_OPTIONS = (['upi', 'debit_card', 'bank_transfer', 'credit_card', 'cash', 'other'] as const).map(
+  (k) => ({
+    value: k,
+    label: KIND_LABEL[k],
+  }),
+);
 
 export function PaymentMethodsScreen() {
   const { changed } = useFinance();

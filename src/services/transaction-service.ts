@@ -1,4 +1,6 @@
 import {
+  cardPaymentEntry,
+  cardPurchaseEntry,
   expenseEntry,
   incomeEntry,
   refundEntry,
@@ -6,7 +8,13 @@ import {
   transferEntry,
 } from '@/domain/accounting/posting-rules';
 import type { JournalDraft } from '@/domain/accounting/types';
-import { categoryKindFor, methodFitsAccount, type TransactionInput } from '@/domain/transactions/types';
+import {
+  accountKindsFor,
+  categoryKindFor,
+  methodFitsAccount,
+  type TransactionInput,
+  type TransactionType,
+} from '@/domain/transactions/types';
 import {
   cleanText,
   findTransactionProblem,
@@ -74,6 +82,17 @@ export interface TransactionDetail {
 
 export const PAGE_SIZE = 50;
 
+const ACCOUNT_KIND_TEXT: Record<TransactionType, string> = {
+  income: 'Income goes into a bank or cash account. For cashback on a card, record cashback.',
+  expense: 'Choose the account or card you paid with.',
+  transfer: 'Transfers move money between bank and cash accounts.',
+  refund: 'Choose where the refund was received.',
+  shared_expense: 'Choose the account or card you paid with.',
+  card_payment: 'A card bill is paid from a bank or cash account.',
+  card_charge: 'Charges are billed to a credit card.',
+  cashback: 'Cashback is credited to a credit card.',
+};
+
 /**
  * Records income, expenses, transfers, refunds and shared expenses (MASTER_REQUIREMENTS §7).
  * Each transaction owns one journal entry; the record and the entry are saved in one database
@@ -132,6 +151,9 @@ export class TransactionService {
     if (problem) throw new TransactionError(TRANSACTION_PROBLEM_TEXT[problem], 'invalid');
 
     const account = await this.account(tx, input.accountId);
+    if (!accountKindsFor(input.type, 'account').includes(account.kind)) {
+      throw new TransactionError(ACCOUNT_KIND_TEXT[input.type], 'account-kind');
+    }
     const method = await new PaymentMethodRepository(tx).get(input.paymentMethodId);
     if (!method) throw new TransactionError('That payment method no longer exists.', 'payment-method');
     const methodUnchanged = editing?.paymentMethodId === method.id;
@@ -144,7 +166,11 @@ export class TransactionService {
     const categoryKind = categoryKindFor(input.type);
     if (
       categoryKind !== null &&
-      (input.type === 'income' || input.type === 'expense' || input.type === 'shared_expense')
+      (input.type === 'income' ||
+        input.type === 'expense' ||
+        input.type === 'shared_expense' ||
+        input.type === 'card_charge' ||
+        input.type === 'cashback')
     ) {
       const category = await new CategoryRepository(tx).get(input.categoryId);
       if (category?.kind !== categoryKind)
@@ -169,18 +195,53 @@ export class TransactionService {
           }),
           shares: [],
         };
-      case 'expense':
+      case 'expense': {
+        const expense = await this.systemLedger(tx, SYSTEM_ACCOUNTS.expenses);
+        // On a card, the expense is recorded once and the card's liability grows (§7).
+        const draft =
+          account.kind === 'credit_card'
+            ? cardPurchaseEntry({ ...details, amount: input.amount, card: account.ledgerAccountId, expense })
+            : expenseEntry({ ...details, amount: input.amount, from: account.ledgerAccountId, expense });
+        return { draft, shares: [] };
+      }
+      case 'card_charge':
         return {
-          draft: expenseEntry({
+          draft: cardPurchaseEntry({
             ...details,
             amount: input.amount,
-            from: account.ledgerAccountId,
+            card: account.ledgerAccountId,
             expense: await this.systemLedger(tx, SYSTEM_ACCOUNTS.expenses),
           }),
           shares: [],
         };
+      case 'cashback':
+        return {
+          draft: incomeEntry({
+            ...details,
+            amount: input.amount,
+            into: account.ledgerAccountId,
+            income: await this.systemLedger(tx, SYSTEM_ACCOUNTS.income),
+          }),
+          shares: [],
+        };
+      case 'card_payment': {
+        const card = await this.account(tx, input.toAccountId);
+        if (card.kind !== 'credit_card')
+          throw new TransactionError('Choose the card you are paying.', 'account-kind');
+        return {
+          draft: cardPaymentEntry({
+            ...details,
+            amount: input.amount,
+            card: card.ledgerAccountId,
+            from: account.ledgerAccountId,
+          }),
+          shares: [],
+        };
+      }
       case 'transfer': {
         const to = await this.account(tx, input.toAccountId);
+        if (to.kind === 'credit_card')
+          throw new TransactionError('To pay a card, record a card payment.', 'account-kind');
         return {
           draft: transferEntry({
             ...details,
@@ -247,10 +308,14 @@ export class TransactionService {
       date: input.date,
       amount: input.amount,
       accountId: input.accountId,
-      toAccountId: input.type === 'transfer' ? input.toAccountId : null,
-      categoryId: input.type === 'transfer' ? null : input.type === 'refund' ? null : input.categoryId,
+      toAccountId: input.type === 'transfer' || input.type === 'card_payment' ? input.toAccountId : null,
+      categoryId:
+        input.type === 'transfer' || input.type === 'card_payment' || input.type === 'refund'
+          ? null
+          : input.categoryId,
       paymentMethodId: input.paymentMethodId,
       refundOfId: input.type === 'refund' ? input.refundOfId : null,
+      chargeKind: input.type === 'card_charge' ? input.chargeKind : null,
       description: cleanText(input.description) ?? null,
       merchant: cleanText(input.merchant) ?? null,
       notes: cleanText(input.notes) ?? null,
@@ -269,17 +334,20 @@ export class TransactionService {
   }
 
   async create(input: TransactionInput): Promise<number> {
-    return this.db.transaction(async (tx) => {
-      const { draft, shares } = await this.prepare(tx, input);
-      const entryId = await this.accounting.postIn(tx, draft);
-      const repo = new TransactionRepository(tx);
-      const id = await repo.insert({
-        ...(await this.withRefundCategory(tx, input, this.write(input, entryId))),
-        now: this.iso(),
-      });
-      if (shares.length > 0) await repo.replaceParticipants(id, shares);
-      return id;
+    return this.db.transaction((tx) => this.createIn(tx, input));
+  }
+
+  /** Creates inside a transaction the caller already holds (statement review posts charges this way). */
+  async createIn(tx: SqlExecutor, input: TransactionInput): Promise<number> {
+    const { draft, shares } = await this.prepare(tx, input);
+    const entryId = await this.accounting.postIn(tx, draft);
+    const repo = new TransactionRepository(tx);
+    const id = await repo.insert({
+      ...(await this.withRefundCategory(tx, input, this.write(input, entryId))),
+      now: this.iso(),
     });
+    if (shares.length > 0) await repo.replaceParticipants(id, shares);
+    return id;
   }
 
   async update(id: number, input: TransactionInput): Promise<void> {
