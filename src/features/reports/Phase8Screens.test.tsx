@@ -57,6 +57,25 @@ describe('dashboard', () => {
     await userEvent.click(bank);
     expect(router.state.location.pathname + router.state.location.search).toBe('/accounts?kind=bank');
   });
+
+  it('ranks top spending with shares and lists recent transactions, each opening its records', async () => {
+    const f = await withActivity();
+    const router = renderApp(f.security, '/');
+    const top = await screen.findByRole('region', { name: 'Top spending' });
+    const food = within(top).getByRole('link', { name: /Food & Dining/ });
+    expect(food).toHaveTextContent('₹10,000');
+    expect(food).toHaveTextContent('100%');
+
+    const recent = screen.getByRole('region', { name: 'Recent transactions' });
+    expect(within(recent).getAllByRole('link')).toHaveLength(3); // two transactions and View all
+    expect(within(recent).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/transactions');
+
+    await userEvent.click(food);
+    const params = new URLSearchParams(router.state.location.search);
+    expect(router.state.location.pathname).toBe('/transactions');
+    expect(params.get('category')).toBe(String(f.ids.food));
+    expect(params.get('kind')).toBe('expense');
+  });
 });
 
 describe('reports', () => {

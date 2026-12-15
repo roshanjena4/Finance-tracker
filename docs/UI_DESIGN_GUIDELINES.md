@@ -185,7 +185,7 @@ MASTER_REQUIREMENTS.md remains the authoritative source for application function
 - **Quiet headings, loud figures.** Titles use Display 500 at modest sizes, and amounts carry the hierarchy.
 - **Two signal colours, each with one job.** Periwinkle means *act, selected, done*. Apricot means *owed, due, waiting, not yet settled*. Every other colour has a single narrow meaning (section 14).
 - **Surfaces are flat.** Slate in dark mode, warm bone in light mode, separated by hairlines and lightness steps instead of shadows.
-- **The signature is the ledger tally.** On the dashboard, net worth is shown as a ruled tally: Assets, Liabilities, then a heavy rule and Net worth. It uses right-aligned tabular figures, the way a ledger reads. Directly under it, a single apricot *owed strip* names the next thing due, with its action. There is never a grid of stat tiles: figures live in rows, lists and that one tally.
+- **The signature was the ledger tally** (Assets, Liabilities, a heavy rule, Net worth). It still heads Net worth history. **On the dashboard it became a net worth card (December 2026, owner's request after the first device test):** net worth large, with Assets and Liabilities as two tiles beneath, and the apricot *owed strip* directly under it, naming the next thing due. This month's income, expenses and savings are cards too. Every card is a link to its records, and every figure still comes from ReportService.
 - **Voice:** plain and specific. Say what happened, what is owed and what to do next, as in "Example Card bill due in 4 days", "₹420 left" or "Over by ₹600". No exclamation marks, no "Oops", no jargon.
 
 **Never:** gradients (apart from the glass rule in section 18), glow, a card inside a card, emoji as icons, red for an ordinary expense, all-caps or letter-spaced labels, a coloured dot as the only status signal, middle-dot-joined meta text (use a comma or a second line).
@@ -215,7 +215,7 @@ Values are OKLCH and live only in `src/styles/tokens.css`. Components reference 
 | `--color-owed-text` | Owed, pending, blocked, warning as text | 50% 0.11 55 | 83% 0.095 62 |
 | `--color-owed-tint` | Owed strip, warning banner, pending badge | 93% 0.035 70 | 28% 0.035 62 |
 | `--color-income` | Income amounts and glyphs (sage) | 46% 0.09 160 | 80% 0.07 160 |
-| `--color-expense` | Expense amounts | = ink | = ink |
+| `--color-expense` | Expense amounts | = error red | = error red |
 | `--color-transfer` | Transfer amounts | = muted | = muted |
 | `--color-investment` | Investment amounts and series (mauve) | 48% 0.11 330 | 76% 0.09 330 |
 | `--color-error` | Validation, destructive actions, budget exceeded, overdue | 50% 0.15 28 | 72% 0.13 28 |
@@ -235,14 +235,14 @@ Mapping to the requested roles:
 - Income, Expense and Investment as listed in the table.
 
 ### 14.2 Colour rules
-- **Meaning is never colour alone.**
-  - Income: `+₹` with an arrow-in glyph.
-  - Expense: `−₹` (U+2212) with an arrow-out glyph.
+- **Meaning is never colour alone.** On screen, income and expense amounts carry no `+` or `−` (owner's decision, December 2026): the colour, the row's glyph and the spoken text ("plus" / "minus") carry the direction.
+  - Income: `₹` in the income green, with no plus sign, and an arrow-in glyph.
+  - Expense: `₹` in the expense red, with no minus sign (owner's decision, December 2026). The spoken text still says "minus", and rows keep their category or arrow-out glyph.
   - Transfer: no sign, the ⇄ glyph and muted text.
   - Status always has a word and an icon.
   - Budget meters always state what is left or over in words.
 - **Apricot means "not settled yet"** everywhere: credit-card dues, pending recurring entries, IPO amount blocked, refund pending, budget past its warning %.
-- **Red never marks an ordinary expense.** Spending is normal and is shown in ink. Error red is reserved for validation, destructive actions, overdue items and budgets that are exceeded.
+- **Expenses are red, income is green** (owner's decision, December 2026; this replaces the earlier "spending is shown in ink" rule). `--color-expense` uses the theme's error red, so an expense amount and an error share a hue; error states are still told apart by their icon and wording. Error red otherwise stays reserved for validation, destructive actions, overdue items and budgets that are exceeded.
 - **Accent footprint stays under 5% of any screen.** Periwinkle marks the one primary action, the current selection and focus, nothing else.
 - **Category palette.** `--cat-1` to `--cat-10` are the only colours a user can assign to a category (requirement §8 "Change colors"). They share lightness and chroma, so no category shouts. Each has a light and a dark value, and all are at least 4.5:1 on paper in both modes. They are used only in category glyphs and category chart series.
 
@@ -280,8 +280,8 @@ Mapping to the requested roles:
 
 | Kind | Rendering | Colour |
 |---|---|---|
-| Income, refund received, repayment in | `+₹40,000.00` and arrow-in glyph | income (sage) |
-| Expense, charge | `−₹500.00` and arrow-out glyph | ink |
+| Income, refund received, repayment in | `₹40,000.00` (no plus sign; read as "plus") and arrow-in glyph | income (sage) |
+| Expense, charge | `₹500.00` (no minus sign; read as "minus") and arrow-out glyph | expense red |
 | Transfer, card payment | `₹5,000.00` and ⇄ glyph, no sign | muted |
 | Investment movement | `₹10,000.00` and trend glyph | investment (mauve) |
 | Liability or owed (card outstanding, minimum due) | `₹2,000.00` with an "Outstanding" or "Due" label | owed-text |
@@ -597,6 +597,13 @@ Each interactive component ships these states: default, pressed, focus-visible, 
   - **Transactions:** a Sort by picker (newest, oldest, largest, smallest); amount sorts list rows flat with their date in the second line. The type filter covers every type. The dashboard's Income and Expenses open `?kind=` lists that add up to the figures.
   - **Investments:** an Edit details sheet on investment pages. Removing an investment attachment asks first.
   - **Forms:** Cancel on the IPO, investment event and EMI forms.
+- **Built after the first device test (December 2026):**
+  - **Number keypad** (`NumberKeypad.tsx`): every amount and number field opens the app's own keypad (digits, decimal point in amount fields, delete, Done) instead of the system keyboard. A field opts in through `TextField`'s numeric `inputMode`; it stays a real text input (caret, hardware keyboard, paste, screen readers) and the keypad fires the same input event typing does, so each form keeps its own parsing. On a screen the keypad docks at the bottom and publishes `--keypad-h`; inside a bottom sheet it opens in the sheet's keypad slot (a modal dialog blocks taps outside it). Android back closes it first. Amount fields allow one decimal point and two decimals.
+  - **Form action bar** (`FormActionBar.tsx`): all ten form screens put Cancel and the primary action in one bar docked to the bottom, above the Android navigation inset and above the keypad. The bottom navigation is hidden while a form is open (a form is a task: leave it with Cancel, Save or back). A spacer ends the form so the last field scrolls clear of the bar. Error banners at the top of a form scroll themselves into view, and `scroll-padding` keeps focused fields clear of the top bar, the action bar and the keypad.
+  - **No horizontal overflow:** a flex input needs `w-0 min-w-0 flex-1`. `min-w-0` alone does not stop an input's built-in width (about 20 characters, 505px at the amount's 44px size) from widening the whole form column. Fixed in the amount field, the transaction search and picker search; checked on every route at 360px.
+  - **Dashboard:** net worth card (count-up figure that scales with screen width), month cards with "Up/Down n% on last month" in words and an icon (neutral: more spending is not an error), a savings bar, **Top spending** (top five categories this month as bars in each category's colour, with amount and share of spending; each opens that category's transactions), **Recent transactions** (latest five, View all), then Your money, Coming up and the 6-month chart. Cards wrap by content: two side by side when their amounts fit, stacked when one needs the room.
+  - **Motion on the dashboard:** figures count up only once real data is shown (600ms ease-out, whole paise every frame, ending exactly on the value; assistive technology reads only the final value); bars grow with `transform`; sections settle in with a 6px rise. All of it is off under reduced motion, and nothing waits on an animation.
+  - **Recurring rules:** when no account fits the rule's type, the account field keeps its label, says which kinds fit, and offers Add an account.
 - **Shell parts:** the Lock button is in the top bar from Phase 2. The Add pill is on Home, Transactions and Accounts from Phase 4.
 - **Receipts:** photos open in a sheet. PDFs are stored and listed, but can't be previewed yet: the strict CSP blocks embedded documents. A preview is to be decided later.
 - **tailwind-merge** is configured with our token names (`src/utils/cn.ts`). Without that it treats `text-figure` and `text-expense` as a conflict and drops one (found and fixed in Phase 4).

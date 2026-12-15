@@ -91,7 +91,7 @@ export function TransactionsScreen() {
           onChange={(event) => {
             setQuery(event.target.value);
           }}
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+          className="w-0 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <button

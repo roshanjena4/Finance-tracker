@@ -5,6 +5,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
@@ -208,7 +209,16 @@ function EmiForm({
         </section>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <FormActionBar>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            void navigate(-1);
+          }}
+        >
+          Cancel
+        </Button>
         <Button
           loading={busy}
           loadingLabel="Saving"
@@ -249,16 +259,7 @@ function EmiForm({
         >
           Save EMI plan
         </Button>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            void navigate(-1);
-          }}
-        >
-          Cancel
-        </Button>
-      </div>
+      </FormActionBar>
     </div>
   );
 }

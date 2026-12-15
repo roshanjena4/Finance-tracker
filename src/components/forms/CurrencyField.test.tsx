@@ -24,7 +24,9 @@ describe('CurrencyField', () => {
     const onPaise = vi.fn();
     render(<Harness onPaise={onPaise} />);
     const input = screen.getByLabelText(/Amount/);
-    expect(input).toHaveAttribute('inputmode', 'decimal');
+    // The app's number keypad replaces the system keyboard (NumberKeypad.tsx).
+    expect(input).toHaveAttribute('inputmode', 'none');
+    expect(input).toHaveAttribute('data-keypad', 'decimal');
     await userEvent.type(input, '125000.5');
     expect(onPaise).toHaveBeenLastCalledWith(12500050);
     await userEvent.tab();

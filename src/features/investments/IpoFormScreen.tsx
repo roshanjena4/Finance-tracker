@@ -4,6 +4,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
@@ -157,10 +158,7 @@ export function IpoFormScreen() {
       <p className="py-2 text-sm text-muted">
         The amount stays in your bank balance and net worth, marked as blocked, until shares are allotted.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-          Save application
-        </Button>
+      <FormActionBar>
         <Button
           variant="secondary"
           disabled={busy}
@@ -171,7 +169,10 @@ export function IpoFormScreen() {
         >
           Cancel
         </Button>
-      </div>
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          Save application
+        </Button>
+      </FormActionBar>
     </div>
   );
 }

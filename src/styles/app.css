@@ -102,6 +102,13 @@
   html {
     -webkit-text-size-adjust: 100%;
     scrollbar-color: var(--color-muted) var(--color-paper);
+    /* Anything scrolled into view (a focused field, an error) stays clear of the sticky top bar
+       and of what is docked at the bottom: the navigation or a form's action bar (the taller of
+       the two), plus the number keypad when it is open. */
+    scroll-padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--space-xs));
+    scroll-padding-bottom: calc(
+      var(--action-bar-h) + env(safe-area-inset-bottom, 0px) + var(--keypad-h, 0px) + var(--space-xs)
+    );
   }
   body {
     margin: 0;
@@ -191,5 +198,20 @@
   40%,
   80% {
     transform: translateX(8px);
+  }
+}
+
+/* Dashboard: a bar grows from its start to its value (transform only). */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Dashboard: a section settles into place as its data appears (no delay before data). */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }

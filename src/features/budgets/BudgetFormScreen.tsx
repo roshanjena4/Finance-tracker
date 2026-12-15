@@ -5,6 +5,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { IconButton } from '@/components/common/IconButton';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
@@ -287,14 +288,14 @@ function BudgetForm({
         You are warned when spending reaches the warning level, and again if it goes over. A category budget
         includes its subcategories.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-          Save budget
-        </Button>
+      <FormActionBar>
         <Button variant="secondary" onClick={leave} disabled={busy}>
           Cancel
         </Button>
-      </div>
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          Save budget
+        </Button>
+      </FormActionBar>
     </div>
   );
 }

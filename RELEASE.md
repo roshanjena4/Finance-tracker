@@ -83,7 +83,7 @@ Do all of these on a real phone, ideally one on Android 15 or later and one olde
 
 - [ ] The database file is encrypted (copy it off a debug build; it must not open without the key).
 - [ ] The key survives restarts; interrupted setup recovers; "Forgot PIN" and "key lost" recovery work.
-- [ ] Screenshots, screen recording and the recent-apps preview are blank.
+- [ ] Screenshots, screen recording and the recent-apps preview are blank **on the release build**. (Debug builds allow screenshots on purpose during testing; see `MainActivity.java`.)
 - [ ] Auto-lock after 30 s in the background; the privacy cover appears at once; swiping the app away locks it.
 - [ ] PIN check takes about 1 s or less.
 - [ ] Attachments are written and read from private storage.

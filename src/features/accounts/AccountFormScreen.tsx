@@ -8,6 +8,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ConfirmDialog } from '@/components/common/Overlay';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
@@ -214,7 +215,7 @@ function AccountForm({
   });
 
   return (
-    <form noValidate onSubmit={(e) => void onSubmit(e)} className="grid gap-1 pb-28 pt-2">
+    <form noValidate onSubmit={(e) => void onSubmit(e)} className="grid gap-1 pt-2">
       {error ? (
         <Banner tone="error" live>
           {error}
@@ -409,23 +410,21 @@ function AccountForm({
         )}
       />
 
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t border-rule bg-paper-2 wide:left-[var(--rail-w)]">
-        <div className="mx-auto flex max-w-[var(--form-max)] gap-2 px-[var(--screen-pad)] py-3">
-          <Button
-            variant="secondary"
-            className="flex-1"
-            onClick={() => {
-              if (formState.isDirty) setConfirmDiscard(true);
-              else leave();
-            }}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" className="flex-1" loading={formState.isSubmitting} loadingLabel="Saving">
-            {existing ? 'Save changes' : card ? 'Add card' : 'Add account'}
-          </Button>
-        </div>
-      </div>
+      <FormActionBar>
+        <Button
+          variant="secondary"
+
+          onClick={() => {
+            if (formState.isDirty) setConfirmDiscard(true);
+            else leave();
+          }}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" loading={formState.isSubmitting} loadingLabel="Saving">
+          {existing ? 'Save changes' : card ? 'Add card' : 'Add account'}
+        </Button>
+      </FormActionBar>
       <ConfirmDialog
         open={confirmDiscard}
         title="Discard changes?"

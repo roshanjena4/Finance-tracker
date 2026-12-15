@@ -4,6 +4,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
@@ -20,6 +21,7 @@ import type { RecurringRuleRecord, RecurringType } from '@/services/recurring-se
 import { todayLocal } from '@/utils/dates';
 import { useReferenceData } from '@/features/transactions/use-reference-data';
 import { RECURRING_TYPE_LABEL } from './labels';
+import { MissingAccounts } from './MissingAccounts';
 
 const TYPES: RecurringType[] = ['expense', 'income', 'transfer', 'card_payment'];
 const UNITS: { value: Frequency; label: string }[] = [
@@ -121,6 +123,7 @@ function RuleForm({ reference, existing }: { reference: Reference; existing: Rec
   };
 
   const needsTo = type === 'transfer' || type === 'card_payment';
+  const accountLabel = needsTo ? 'From' : type === 'income' ? 'Into' : 'Paid from';
   const everyNumber = Number(every);
 
   const leave = () => {
@@ -232,10 +235,16 @@ function RuleForm({ reference, existing }: { reference: Reference; existing: Rec
         }}
       />
       {accountOptions.length === 0 ? (
-        <Banner tone="info">Add a bank or cash account first, from the Accounts tab.</Banner>
+        <MissingAccounts
+          label={accountLabel}
+          kinds={accountKindsFor(type, 'account')}
+          onAdd={() => {
+            void navigate(`/accounts/new?kind=${accountKindsFor(type, 'account')[0] ?? 'bank'}`);
+          }}
+        />
       ) : (
         <PickerField
-          label={needsTo ? 'From' : type === 'income' ? 'Into' : 'Paid from'}
+          label={accountLabel}
           required
           options={accountOptions}
           value={accountId}
@@ -340,14 +349,14 @@ function RuleForm({ reference, existing }: { reference: Reference; existing: Rec
         confirm.
         {existing ? ' A changed schedule continues after the entries already created.' : ''}
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-          {existing ? 'Save changes' : 'Save rule'}
-        </Button>
+      <FormActionBar>
         <Button variant="secondary" onClick={leave} disabled={busy}>
           Cancel
         </Button>
-      </div>
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          {existing ? 'Save changes' : 'Save rule'}
+        </Button>
+      </FormActionBar>
     </div>
   );
 }

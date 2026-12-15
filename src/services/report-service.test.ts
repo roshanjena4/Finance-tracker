@@ -301,4 +301,42 @@ describe('ReportService', () => {
     expect(d.recurring).toMatchObject([{ name: 'Mobile recharge', date: '2026-12-20', amount: 29_900 }]);
     expect(d.month.expenses).toBe(0);
   });
+
+  it('ranks this month’s spending categories, compares with last month and lists recent entries', async () => {
+    const { f, reports } = await setup();
+    const spend = (date: string, amount: number, categoryId: number) =>
+      f.transactions.create({
+        type: 'expense',
+        date,
+        amount,
+        accountId: f.ids.sbi,
+        categoryId,
+        paymentMethodId: f.ids.gpay,
+      });
+    await spend('2026-11-10', 400_000, f.ids.food); // last month
+    await spend('2026-12-03', 600_000, f.ids.food);
+    await spend('2026-12-05', 200_000, f.ids.food);
+    await spend('2026-12-07', 200_000, f.ids.transport);
+
+    const d = await reports.dashboard(TODAY);
+    expect(d.topSpending).toMatchObject([
+      { categoryId: f.ids.food, name: 'Food & Dining', amount: 800_000, percent: 80 },
+      { categoryId: f.ids.transport, name: 'Transportation', amount: 200_000, percent: 20 },
+    ]);
+    // The categories are the same spending the month total counts.
+    expect(d.topSpending.reduce((s, c) => s + c.amount, 0)).toBe(d.month.expenses);
+    expect(d.previousMonth.expenses).toBe(400_000);
+    expect(d.change).toEqual({ income: null, expenses: 150 });
+    // Newest first; opening balances are not transactions.
+    expect(d.recent.map((t) => t.date)).toEqual(['2026-12-07', '2026-12-05', '2026-12-03', '2026-11-10']);
+  });
+});
+
+describe('percentChange', () => {
+  it('rounds to whole percent and has no value without a base', async () => {
+    const { percentChange } = await import('./report-service');
+    expect(percentChange(400_000, 1_000_000)).toBe(150);
+    expect(percentChange(1_000_000, 750_000)).toBe(-25);
+    expect(percentChange(0, 500)).toBeNull();
+  });
 });

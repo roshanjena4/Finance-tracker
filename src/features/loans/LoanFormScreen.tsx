@@ -4,6 +4,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
@@ -166,14 +167,14 @@ export function LoanFormScreen() {
         Borrowed money is not income: your account goes up and so does what you owe. Repayments are not
         expenses; the interest you pay is.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-          Save loan
-        </Button>
+      <FormActionBar>
         <Button variant="secondary" onClick={leave} disabled={busy}>
           Cancel
         </Button>
-      </div>
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          Save loan
+        </Button>
+      </FormActionBar>
     </div>
   );
 }

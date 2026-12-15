@@ -5,6 +5,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { Chip } from '@/components/common/Chip';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ConfirmDialog } from '@/components/common/Overlay';
@@ -192,10 +193,7 @@ function ReminderForm({
           }}
         />
       ) : null}
-      <div className="flex flex-wrap gap-2 pt-2">
-        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-          {existing ? 'Save changes' : 'Save reminder'}
-        </Button>
+      <FormActionBar>
         {existing ? (
           <Button
             variant="danger"
@@ -211,7 +209,10 @@ function ReminderForm({
             Cancel
           </Button>
         )}
-      </div>
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          {existing ? 'Save changes' : 'Save reminder'}
+        </Button>
+      </FormActionBar>
       {existing ? (
         <ConfirmDialog
           open={confirmDelete}

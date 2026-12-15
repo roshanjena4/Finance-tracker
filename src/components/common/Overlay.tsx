@@ -147,7 +147,7 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
       labelledBy={titleId}
       className="fixed inset-x-0 bottom-0 mx-auto mt-auto w-full max-w-[var(--list-max)]"
     >
-      <div className="pb-safe grid max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] rounded-t-sheet bg-paper-2 shadow-sheet">
+      <div className="pb-safe grid max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-t-sheet bg-paper-2 shadow-sheet">
         <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-pill bg-field-edge" />
         <div className="flex items-center justify-between gap-2 py-1 pl-4 pr-1">
           <h2 id={titleId} className="text-md">
@@ -158,6 +158,8 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
           </IconButton>
         </div>
         <div className="overflow-y-auto px-4 pb-6">{children}</div>
+        {/* The number keypad opens here for amount fields inside this sheet (NumberKeypad.tsx). */}
+        <div data-keypad-slot="" />
       </div>
     </ModalBase>
   );

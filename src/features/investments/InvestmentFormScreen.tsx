@@ -4,6 +4,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
@@ -253,7 +254,7 @@ function InvestmentForm({
   };
 
   return (
-    <div className="grid gap-1 pb-28 pt-2">
+    <div className="grid gap-1 pt-2">
       <h2 className="pb-2 text-md">{INVESTMENT_TYPE_LABEL[type]}</h2>
       {error ? (
         <Banner tone="error" live>
@@ -518,16 +519,14 @@ function InvestmentForm({
         />
       </div>
 
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t border-rule bg-paper-2 wide:left-[var(--rail-w)]">
-        <div className="mx-auto flex max-w-[var(--form-max)] gap-2 px-[var(--screen-pad)] py-3">
-          <Button variant="secondary" className="flex-1" onClick={leave}>
-            Cancel
-          </Button>
-          <Button className="flex-1" loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-            Save
-          </Button>
-        </div>
-      </div>
+      <FormActionBar>
+        <Button variant="secondary" onClick={leave}>
+          Cancel
+        </Button>
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          Save
+        </Button>
+      </FormActionBar>
     </div>
   );
 }

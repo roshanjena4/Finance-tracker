@@ -15,8 +15,15 @@ async function renderGate(service: SecurityService) {
   );
 }
 
+/** The PIN field opens the phone's number keyboard; tests type into it like a keyboard would. */
+function pinInput(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[data-pin-input]');
+  if (!input) throw new Error('No PIN field on screen');
+  return input;
+}
+
 async function typePin(pin: string) {
-  for (const digit of pin) await userEvent.click(screen.getByRole('button', { name: digit }));
+  await userEvent.type(pinInput(), pin);
 }
 
 describe('security flows', () => {
@@ -81,7 +88,7 @@ describe('security flows', () => {
     }
     await typePin('000001');
     expect(await screen.findByText(/Too many attempts\. Try again in 0:(29|30)\./)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
+    expect(pinInput()).toBeDisabled();
   });
 
   it('asks for the recovery key when the phone lost its key', async () => {

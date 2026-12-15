@@ -56,6 +56,8 @@
   --row-2: 72px;
   --topbar-h: 64px;
   --navbar-h: 64px;
+  /* Save/Cancel bar on form screens: 12px + a 48px control + 12px. */
+  --action-bar-h: 72px;
   --fab-h: 56px;
   --rail-w: 96px;
   --list-max: 640px;
@@ -107,7 +109,8 @@
 
   /* Financial meaning (always paired with a sign or glyph, never colour alone) */
   --color-income: oklch(46% 0.09 160);
-  --color-expense: var(--color-ink);
+  /* Expenses read in the theme red, without a minus sign (owner's choice, December 2026). */
+  --color-expense: var(--color-error);
   --color-transfer: var(--color-muted);
   --color-investment: oklch(48% 0.11 330);
 

@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn';
  * magnitude and the kind decides the sign; for `balance`, the sign comes from the value itself.
  */
 export type AmountKind = 'income' | 'expense' | 'transfer' | 'investment' | 'owed' | 'balance' | 'pending';
-export type AmountSize = 'row' | 'headline' | 'figure' | 'entry';
+export type AmountSize = 'row' | 'stat' | 'headline' | 'figure' | 'hero' | 'entry';
 
 const kindClass: Record<AmountKind, string> = {
   income: 'text-income',
@@ -20,11 +20,16 @@ const kindClass: Record<AmountKind, string> = {
 
 const sizeClass: Record<AmountSize, string> = {
   row: 'text-base font-medium',
+  /** Figures in dashboard cards: between a row and a headline, so two cards fit side by side. */
+  stat: 'font-display text-md font-[var(--display-weight)] tracking-[var(--tracking-display)]',
   headline: 'font-display text-xl font-[var(--display-weight)] tracking-[var(--tracking-display)]',
   figure: 'font-display text-figure font-[var(--display-weight)] tracking-[var(--tracking-display)]',
+  /** The figure size, scaled down on narrow phones so a crore-sized amount still fits. */
+  hero: 'font-display text-[length:min(var(--text-figure),9vw)] font-[var(--display-weight)] tracking-[var(--tracking-display)]',
   entry: 'font-display text-entry font-[var(--display-weight)] tracking-[var(--tracking-display)]',
 };
 
+/** The sign that is read out: always present, so meaning never depends on colour for screen readers. */
 function signFor(kind: AmountKind): SignDisplay {
   if (kind === 'income' || kind === 'expense') return 'always';
   if (kind === 'balance') return 'negative';
@@ -43,8 +48,10 @@ export function AmountText({ value, kind = 'balance', size = 'row', className }:
   let signed = value;
   if (magnitudeKinds.includes(kind)) signed = Math.abs(value);
   if (kind === 'expense') signed = -Math.abs(value);
-  const parts = toAmountParts(signed, signFor(kind));
-  const paiseScaled = size === 'figure' || size === 'headline';
+  // Income (green) and expenses (red) are shown without + or −; colour and the row's icon carry
+  // the direction on screen, and the spoken text keeps "plus" / "minus".
+  const parts = toAmountParts(signed, kind === 'expense' || kind === 'income' ? 'never' : signFor(kind));
+  const paiseScaled = size === 'figure' || size === 'hero' || size === 'headline';
 
   return (
     <span className={cn('num whitespace-nowrap', sizeClass[size], kindClass[kind], className)}>

@@ -8,6 +8,7 @@ import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
+import { FormActionBar } from '@/components/layout/FormActionBar';
 import { ErrorState } from '@/components/common/ErrorState';
 import { IconButton } from '@/components/common/IconButton';
 import { ConfirmDialog } from '@/components/common/Overlay';
@@ -476,7 +477,7 @@ function TransactionForm({
     : null;
 
   return (
-    <form noValidate onSubmit={(event) => void onSubmit(event)} className="grid gap-4 pb-28">
+    <form noValidate onSubmit={(event) => void onSubmit(event)} className="grid gap-4">
       {pending ? (
         <Banner tone="warn">
           Reviewing {pending.name}. Change anything you need; saving records it and marks the entry confirmed.
@@ -545,7 +546,8 @@ function TransactionForm({
                 id="amount"
                 ref={field.ref}
                 name={field.name}
-                inputMode="decimal"
+                inputMode="none"
+                data-keypad="decimal"
                 autoComplete="off"
                 placeholder="0.00"
                 value={field.value}
@@ -558,7 +560,7 @@ function TransactionForm({
                   field.onChange(regroupRupees(field.value));
                   field.onBlur();
                 }}
-                className="num min-w-0 flex-1 bg-transparent font-display text-entry tracking-[var(--tracking-display)] outline-none placeholder:text-rule"
+                className="num w-0 min-w-0 flex-1 bg-transparent font-display text-entry tracking-[var(--tracking-display)] outline-none placeholder:text-rule"
               />
             </div>
             <p
@@ -878,23 +880,21 @@ function TransactionForm({
         )}
       </div>
 
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t border-rule bg-paper-2 wide:left-[var(--rail-w)]">
-        <div className="mx-auto flex max-w-[var(--form-max)] gap-2 px-[var(--screen-pad)] py-3">
-          <Button
-            variant="secondary"
-            className="flex-1"
-            onClick={() => {
-              if (formState.isDirty) setConfirmDiscard(true);
-              else leave();
-            }}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" className="flex-1" loading={formState.isSubmitting} loadingLabel="Saving">
-            {existing ? 'Save changes' : pending ? 'Confirm' : 'Save'}
-          </Button>
-        </div>
-      </div>
+      <FormActionBar>
+        <Button
+          variant="secondary"
+
+          onClick={() => {
+            if (formState.isDirty) setConfirmDiscard(true);
+            else leave();
+          }}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" loading={formState.isSubmitting} loadingLabel="Saving">
+          {existing ? 'Save changes' : pending ? 'Confirm' : 'Save'}
+        </Button>
+      </FormActionBar>
 
       <ConfirmDialog
         open={confirmDiscard}

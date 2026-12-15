@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { naturalBalance } from '@/domain/accounting/types';
-import { monthRange, type BudgetMonth } from '@/domain/budgets/budget';
+import { addMonths, monthRange, type BudgetMonth } from '@/domain/budgets/budget';
 import type { InvestmentType } from '@/domain/investments/types';
 import { occurrencesUntil } from '@/domain/recurring/schedule';
 import {
@@ -107,6 +107,24 @@ export interface UpcomingRecurring {
   amount: number;
 }
 
+/** A top-level expense category's spending this month, with its share of all category spending. */
+export interface TopSpending {
+  categoryId: number;
+  name: string;
+  icon: string;
+  color: CategoryColor;
+  /** Includes its subcategories; your share, less refunds (as budgets count it). */
+  amount: number;
+  /** Whole percent of the month's spending across all categories. */
+  percent: number;
+}
+
+/** Percent change from last month, or null when last month had nothing to compare with. */
+export interface MonthChange {
+  income: number | null;
+  expenses: number | null;
+}
+
 export interface Dashboard {
   today: string;
   sheet: BalanceSheet;
@@ -114,9 +132,25 @@ export interface Dashboard {
   /** True when there is at least one active credit card. */
   hasCards: boolean;
   month: PeriodSummary;
+  /** The previous calendar month, for "vs last month". */
+  previousMonth: PeriodSummary;
+  change: MonthChange;
+  /** The highest-spending categories this month, largest first (at most 5). */
+  topSpending: TopSpending[];
+  /** The latest transactions, newest first (at most 5). */
+  recent: TransactionRecord[];
   bills: UpcomingBill[];
   recurring: UpcomingRecurring[];
   pendingCount: number;
+}
+
+const TOP_SPENDING_COUNT = 5;
+const RECENT_COUNT = 5;
+
+/** Whole-percent change from `before` to `now`; null when `before` is zero. */
+export function percentChange(before: number, now: number): number | null {
+  if (before === 0) return null;
+  return Math.round(((now - before) * 100) / Math.abs(before));
 }
 
 export interface MonthReport extends Breakdown {
@@ -389,7 +423,11 @@ export class ReportService {
 
   /** The dashboard (§14). */
   async dashboard(today: string): Promise<Dashboard> {
-    const { from, to } = monthRange(today.slice(0, 7));
+    const month = today.slice(0, 7);
+    const { from, to } = monthRange(month);
+    const previous = monthRange(addMonths(month, -1));
+    const thisMonth = await this.summary(from, to);
+    const previousMonth = await this.summary(previous.from, previous.to);
     return {
       today,
       sheet: await this.balanceSheet(today),
@@ -397,11 +435,34 @@ export class ReportService {
       hasCards: (await new AccountRepository(this.db).list()).some(
         (a) => a.kind === 'credit_card' && a.isActive,
       ),
-      month: await this.summary(from, to),
+      month: thisMonth,
+      previousMonth,
+      change: {
+        income: percentChange(previousMonth.income, thisMonth.income),
+        expenses: percentChange(previousMonth.expenses, thisMonth.expenses),
+      },
+      topSpending: await this.topSpending(from, to),
+      recent: await new TransactionRepository(this.db).list({}, { limit: RECENT_COUNT, offset: 0 }),
       bills: await this.upcomingBills(today),
       recurring: await this.upcomingRecurring(today),
       pendingCount: await new RecurringRepository(this.db).pendingCount(),
     };
+  }
+
+  /** Top-level expense categories by spending in a period, with each one's share of the total. */
+  async topSpending(from: string, to: string): Promise<TopSpending[]> {
+    const categories = await new CategoryRepository(this.db).list();
+    const spending = await new BudgetRepository(this.db).spendingByCategory(from, to);
+    const lines = this.categoryLines(categories, spending, 'expense').filter((l) => l.amount > 0);
+    const total = lines.reduce((sum, l) => sum + l.amount, 0);
+    return lines.slice(0, TOP_SPENDING_COUNT).map((l) => ({
+      categoryId: l.categoryId,
+      name: l.name,
+      icon: l.icon,
+      color: l.color,
+      amount: l.amount,
+      percent: total > 0 ? Math.round((l.amount * 100) / total) : 0,
+    }));
   }
 
   /** The monthly report (§15). A month still in progress is reported up to today. */

@@ -25,9 +25,12 @@ export function TextField({
   disabled,
   id,
   ref,
+  inputMode,
   ...inputProps
 }: TextFieldProps) {
   const autoId = useId();
+  // Numbers and amounts use the app's own keypad (NumberKeypad.tsx), not the system keyboard.
+  const keypad = inputMode === 'decimal' || inputMode === 'numeric' ? inputMode : undefined;
   const inputId = id ?? autoId;
   const messageId = `${inputId}-message`;
 
@@ -59,6 +62,8 @@ export function TextField({
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={messageId}
+          inputMode={keypad ? 'none' : inputMode}
+          data-keypad={keypad}
           className="w-0 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted disabled:cursor-not-allowed"
           {...inputProps}
         />
