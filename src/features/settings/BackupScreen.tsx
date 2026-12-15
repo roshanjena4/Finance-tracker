@@ -58,11 +58,17 @@ export function BackupScreen() {
     setMaking(true);
     try {
       const made = await services.backups.create();
-      const shared = await services.exports.share(made.name, 'application/octet-stream', made.data);
-      if (shared) {
+      // Android's own "Save as" screen: the person picks the folder (Downloads, internal storage,
+      // Google Drive…) and can rename the file; the system never overwrites a file silently.
+      const result = await services.exports.saveAs(made.name, 'application/octet-stream', made.data);
+      if (result.saved) {
         await services.backups.recordBackup(made);
         changed();
-        showSnackbar({ text: `Backup made: ${describe(made.summary)}` });
+        showSnackbar({
+          text: `Backup saved to ${result.location} as ${result.name} (${describe(made.summary)})`,
+        });
+      } else {
+        showSnackbar({ text: 'Backup not saved. Nothing was written.' });
       }
     } catch (e) {
       setError(message(e, 'The backup could not be made. Your data is unchanged.'));
@@ -118,9 +124,9 @@ export function BackupScreen() {
         <SectionHeader title="Make a backup" id="bk-make" />
         <p className="text-sm text-ink-2">
           Everything goes into one encrypted file: accounts, transactions, cards, investments, budgets,
-          recurring rules, reminders, settings and attachments. Save it to Files, a USB drive, Google Drive or
-          a computer from the share sheet. On this phone it restores straight away; on a new phone it needs
-          your recovery key.
+          recurring rules, reminders, settings and attachments. Android's Save screen opens so you can pick
+          where it goes: Downloads, a folder on the phone, Google Drive or a USB drive. On this phone it
+          restores straight away; on a new phone it needs your recovery key.
         </p>
         <Button
           icon={<DatabaseBackup className="size-4" aria-hidden="true" />}

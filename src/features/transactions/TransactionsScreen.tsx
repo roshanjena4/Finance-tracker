@@ -232,7 +232,7 @@ export function TransactionsScreen() {
           </div>
         ) : null}
       </BottomSheet>
-      <AddFab />
+      <AddFab label="Add transaction" to="/transactions/new" />
     </div>
   );
 }

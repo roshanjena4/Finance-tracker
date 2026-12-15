@@ -91,7 +91,7 @@ The PIN verifier is separate from the database key (MASTER_REQUIREMENTS §18). K
 
 ## 5. Backups (Phase 9)
 
-Decisions of 14 December 2026: the recovery key unlocks backups on another phone; a restore replaces all data in one step after an automatic safety copy; files leave through the Android share sheet.
+Decisions of 14 December 2026: the recovery key unlocks backups on another phone; a restore replaces all data in one step after an automatic safety copy. **Changed December 2026 (owner's request):** a backup is saved with Android's own "Save as" screen (Storage Access Framework, `ACTION_CREATE_DOCUMENT`, the app's `DocumentSavePlugin`), not the share sheet. The person picks the folder or provider; the app needs no storage permission and only ever touches the one document created; the system picker never overwrites silently; a failed copy deletes the half-written document. The temporary copy in the cache folder is removed straight after. Exports (PDF, Excel, CSV) still use the share sheet.
 
 **File format 1** (`.pfmbackup`): a `PFM-BACKUP` line, a JSON header line, then the sealed body.
 - The header holds no financial data: format and schema versions, creation time, a random 32-byte salt, and the key escrow (the database key sealed under the recovery key, already encrypted).
@@ -127,5 +127,5 @@ Each item has to be confirmed on a real Android phone (Android 7 or later; ideal
 9. Encrypted attachments write and read through `@capacitor/filesystem` in `Directory.Data`.
 10. Notifications (Phase 7): turning on Allow notifications shows Android 13+'s permission prompt; scheduled notifications appear at 9:00 with generic text only, survive a reboot, and nothing appears when notifications are off or blocked. The plugin is asked for inexact alarms, so it never opens the "Alarms & reminders" settings screen.
 11. Exports (Phase 8): after the warning, the share sheet opens with the file; it can be saved to Files or sent; the temporary copy in the cache folder is gone after the next export and after unlocking. PDFs show ₹ and Indian grouping correctly.
-12. Backups (Phase 9): a backup saved to Files, Drive and a USB drive through the share sheet; picking the file back with the system file picker (the WebView's file chooser); a restore on a second phone using the recovery key; and timing for a backup with many photo attachments (everything is held in memory while the file is made).
+12. Backups (Phase 9, Save-as since December 2026): a backup saved to Downloads, a phone folder, Google Drive and a USB drive through Android's Save screen, with the right confirmation message; backing out saves nothing; picking the file back with the system file picker (the WebView's file chooser); a restore on a second phone using the recovery key; and timing for a backup with many photo attachments (everything is held in memory while the file is made).
 13. Release permissions (Phase 10): run `aapt dump permissions app-release.apk` (or check the merged manifest in Android Studio). It must not list INTERNET or SCHEDULE_EXACT_ALARM (removed with `tools:node="remove"`; reminders use inexact alarms). The FileProvider exposes only `cache/exports/`.

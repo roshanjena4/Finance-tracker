@@ -546,8 +546,7 @@ function TransactionForm({
                 id="amount"
                 ref={field.ref}
                 name={field.name}
-                inputMode="none"
-                data-keypad="decimal"
+                inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
                 value={field.value}

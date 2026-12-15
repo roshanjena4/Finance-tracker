@@ -494,7 +494,7 @@ export function HomeScreen() {
             );
           })()
         : null}
-      <AddFab />
+      <AddFab label="Add transaction" to="/transactions/new" />
     </div>
   );
 }

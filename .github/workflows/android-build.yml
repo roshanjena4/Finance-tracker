@@ -9,10 +9,11 @@
 #   SDK 36         android/variables.gradle (compileSdk and targetSdk 36, minSdk 24), installed
 #                  with the runner's own preinstalled sdkmanager
 #
-# Signing: a debug APK is signed with a debug key. Every runner would make a new one, and Android
-# refuses to update an app signed with a different key. Store one fixed key in the repository
-# secret DEBUG_KEYSTORE_BASE64 (create it once with the "Make debug signing key" workflow) so
-# each new APK installs over the last one and keeps the app's data. No release key is used here.
+# Signing: a debug APK is signed with a debug key, and Android refuses to update an app signed with
+# a different key. The one fixed key lives in the repository secret DEBUG_KEYSTORE_BASE64 (made
+# once with the "Make debug signing key" workflow). The build fails without it, signs through an
+# explicit path, and checks the APK's certificate against the key before uploading. No release key
+# is used here.
 
 name: Android debug APK
 
@@ -80,23 +81,53 @@ jobs:
       - name: Set up Gradle (cache and wrapper check)
         uses: gradle/actions/setup-gradle@v5
 
+      # Every debug APK must be signed with the same key, or Android refuses to install it over the
+      # previous one. The key comes only from the DEBUG_KEYSTORE_BASE64 repository secret and is
+      # handed to Gradle by an explicit path (DEBUG_KEYSTORE_FILE, read in android/app/build.gradle),
+      # so Gradle can never fall back to a key it generates itself. No secret, no build.
       - name: Use the fixed debug signing key
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            mkdir -p "$HOME/.android"
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-            echo "Using the debug key from the DEBUG_KEYSTORE_BASE64 secret."
-          else
-            echo "::warning::DEBUG_KEYSTORE_BASE64 is not set. This APK is signed with a one-off key and will not install over an earlier build: you would have to uninstall first, which deletes the app's data. Run the 'Make debug signing key' workflow once and add the secret."
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::The DEBUG_KEYSTORE_BASE64 repository secret is missing or empty, so this APK could not be signed with the fixed key and would not install over the previous one. Add it under Settings > Secrets and variables > Actions > Repository secrets (see .github/workflows/debug-keystore.yml)."
+            exit 1
           fi
+          keystore="$RUNNER_TEMP/debug.keystore"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$keystore"
+          fingerprint=$(keytool -list -v -keystore "$keystore" -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$fingerprint" ]; then
+            echo "::error::The DEBUG_KEYSTORE_BASE64 secret is not a readable debug keystore (alias androiddebugkey, password android)."
+            exit 1
+          fi
+          echo "DEBUG_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
+          echo "DEBUG_KEY_SHA256=$fingerprint" >> "$GITHUB_ENV"
+          echo "Signing key certificate SHA-256: $fingerprint"
 
       - name: Build the debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Check the APK is signed with the fixed key
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          signed=$("$apksigner" verify --print-certs "$apk" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'A-F' 'a-f')
+          echo "APK certificate SHA-256: $signed"
+          if [ "$signed" != "$DEBUG_KEY_SHA256" ]; then
+            echo "::error::The APK is signed with $signed, not the fixed key $DEBUG_KEY_SHA256. It would not install over the previous build."
+            exit 1
+          fi
+          package=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump packagename "$apk")
+          echo "Package: $package"
+          if [ "$package" != "com.personalfinance.manager" ]; then
+            echo "::error::Unexpected package name $package."
+            exit 1
+          fi
 
       - name: Name the APK after this build
         id: apk
@@ -106,6 +137,9 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "### Debug APK built" >> "$GITHUB_STEP_SUMMARY"
           echo "Download **$name** from the Artifacts section of this run. A debug build is for testing only." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Package: \`com.personalfinance.manager\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Signing certificate SHA-256: \`$DEBUG_KEY_SHA256\` (checked against the APK). It must be the same on every run; if it ever changes, the APK will not install over the previous one." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the APK
         uses: actions/upload-artifact@v5

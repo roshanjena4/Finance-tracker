@@ -1,4 +1,4 @@
-import { Plus, TrendingUp } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
@@ -16,6 +16,7 @@ import { INVESTMENT_TYPE_LABEL } from '@/components/finance/labels';
 import { CurrencyField } from '@/components/forms/CurrencyField';
 import { PickerField } from '@/components/forms/PickerField';
 import { TextField } from '@/components/forms/TextField';
+import { AddFab } from '@/components/layout/AddFab';
 import { IPO_LABEL } from '@/components/finance/labels';
 import { formatUnits, type InvestmentType } from '@/domain/investments/types';
 import { formatINR, parseRupeesToPaise } from '@/domain/money/money';
@@ -108,7 +109,7 @@ export function InvestmentsScreen() {
   const owing = owed.filter((o) => o.shared > 0);
 
   return (
-    <div className="grid gap-6 pb-8">
+    <div className="grid gap-6 pb-24">
       <header className="grid gap-1 pt-2">
         <p className="text-sm text-muted">Investments and assets</p>
         <AmountText value={p.value} kind="investment" size="figure" />
@@ -133,14 +134,6 @@ export function InvestmentsScreen() {
       </header>
 
       <div className="flex flex-wrap gap-2">
-        <Button
-          icon={<Plus className="size-4" aria-hidden="true" />}
-          onClick={() => {
-            setAdding(true);
-          }}
-        >
-          Add investment
-        </Button>
         <Link
           to="/investments/ipo/new"
           className="inline-flex min-h-[var(--control-h)] items-center gap-2 rounded-pill bg-paper-3 px-6 font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -276,6 +269,12 @@ export function InvestmentsScreen() {
         </section>
       ) : null}
 
+      <AddFab
+        label="Add investment"
+        onClick={() => {
+          setAdding(true);
+        }}
+      />
       <BottomSheet
         open={adding}
         title="What are you adding?"
@@ -294,6 +293,14 @@ export function InvestmentsScreen() {
               </Link>
             </li>
           ))}
+          <li>
+            <Link
+              to="/investments/ipo/new"
+              className="flex min-h-[var(--row-1)] items-center rounded-inner px-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              IPO application
+            </Link>
+          </li>
         </ul>
       </BottomSheet>
 

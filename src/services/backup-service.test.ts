@@ -7,6 +7,7 @@ import { TEST_PIN } from '@/test-utils/security';
 import { BackupService } from './backup-service';
 import { BudgetService } from './budget-service';
 import { InvestmentService } from './investment-service';
+import { LoanService } from './loan-service';
 import { RecurringService } from './recurring-service';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
@@ -143,6 +144,34 @@ describe('BackupService', () => {
     expect((await f.transactions.readAttachment(attachmentId)).data).toEqual(PNG);
     await f.security.lock();
     expect(await f.security.unlock(TEST_PIN)).toMatchObject({ ok: true });
+  });
+
+  it('restores loans and investments made after the backup format was designed', async () => {
+    const { f, backups } = await withData();
+    const loans = new LoanService(f.db);
+    const loanId = await loans.create({
+      lender: 'Example Lender',
+      borrowedOn: '2026-12-04',
+      amount: 2_00_000,
+      accountId: f.ids.sbi,
+      paymentMethodId: f.ids.bankTransfer,
+    });
+    const before = await snapshot(f);
+    const made = await backups.create();
+
+    await loans.repay(loanId, {
+      date: '2026-12-09',
+      principal: 50_000,
+      interest: 0,
+      accountId: f.ids.sbi,
+      paymentMethodId: f.ids.bankTransfer,
+    });
+    expect(await snapshot(f)).not.toBe(before);
+
+    await backups.restore(made.data);
+    expect(await snapshot(f)).toBe(before);
+    expect((await loans.get(loanId))?.loan.outstanding).toBe(2_00_000);
+    expect(await f.balances.trialBalanceDifference()).toBe(0);
   });
 
   it('keeps a safety copy, so a restore can be undone', async () => {

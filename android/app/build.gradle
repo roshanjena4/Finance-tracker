@@ -26,6 +26,19 @@ android {
         }
     }
     signingConfigs {
+        // Debug builds from GitHub Actions sign with the one fixed key from the DEBUG_KEYSTORE_BASE64
+        // secret, given by explicit path, so every test APK installs over the previous one. Android's
+        // standard debug-key password and alias. Without the variable (a local build), Gradle uses
+        // its usual ~/.android/debug.keystore.
+        debug {
+            def ciDebugKeystore = System.getenv('DEBUG_KEYSTORE_FILE')
+            if (ciDebugKeystore) {
+                storeFile file(ciDebugKeystore)
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
         release {
             if (keystorePropertiesFile.exists()) {
                 storeFile rootProject.file(keystoreProperties['storeFile'])

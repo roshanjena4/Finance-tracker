@@ -9,6 +9,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // The app's own plugin for saving a backup with Android's "Save as" screen.
+        registerPlugin(DocumentSavePlugin.class);
+
         // Every screen shows financial data, so the whole window is secure: screenshots and
         // screen recordings are blocked and the recent-apps preview is blank
         // (MASTER_REQUIREMENTS §18). Set before the content is created.

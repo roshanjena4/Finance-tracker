@@ -101,7 +101,8 @@ Do all of these on a real phone, ideally one on Android 15 or later and one olde
 
 - [ ] Notifications: permission prompt, 9:00 delivery, generic text only, after a reboot too, none when switched off.
 - [ ] Exports: share sheet opens; PDF shows ₹ and Indian grouping; the temporary copy is gone after the next export or unlock.
-- [ ] Backups: save to Files, Google Drive and a USB drive; pick the file back with the file picker; restore on a second phone with the recovery key; undo a restore.
+- [ ] Backups: save with the Save screen to Downloads, a phone folder, Google Drive and a USB drive (the message names the place; backing out saves nothing; an existing file is never replaced silently); pick the file back with the file picker; restore on a second phone with the recovery key; undo a restore.
+- [ ] Debug APKs from GitHub Actions install over the previous one (Android says "update"), and the run summary shows the same signing certificate SHA-256 every time.
 - [ ] A backup with many photo attachments completes in acceptable time on a mid-range phone.
 
 ## 9. Before each release

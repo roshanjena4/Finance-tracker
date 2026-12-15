@@ -8,6 +8,7 @@ import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { Tabs } from '@/components/common/Tabs';
 import { AccountRow } from '@/components/finance/AccountRow';
 import { AddFab } from '@/components/layout/AddFab';
+import { accountsAddAction } from '@/components/layout/add-actions';
 import { LoansList } from '@/features/loans/LoansList';
 
 const KINDS = [
@@ -120,7 +121,7 @@ export function AccountsScreen() {
             );
           })()
         : null}
-      <AddFab />
+      <AddFab {...accountsAddAction(tab)} />
     </div>
   );
 }

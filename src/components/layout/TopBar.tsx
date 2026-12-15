@@ -32,7 +32,7 @@ export function TopBar({ title, back = false, actions, showSettings = true }: To
   return (
     <header
       className={cn(
-        'pt-safe sticky top-0 z-[var(--z-sticky)] bg-paper transition-[background-color,box-shadow] duration-[var(--dur-short)]',
+        'pt-safe sticky top-0 z-[var(--z-sticky)] bg-paper [view-transition-name:top-bar] transition-[background-color,box-shadow] duration-[var(--dur-short)]',
         scrolled && 'glass',
       )}
     >

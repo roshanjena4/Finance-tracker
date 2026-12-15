@@ -24,11 +24,18 @@ describe('backup and restore screen', () => {
     renderApp(f.security);
     await userEvent.click(await screen.findByRole('button', { name: 'Make a backup' }));
     await waitFor(() => {
-      expect(f.platform.exports.shared).toHaveLength(1);
+      expect(f.platform.exports.saved).toHaveLength(1);
     });
-    const backup = f.platform.exports.shared[0];
+    // Saved with the system Save screen, never handed to the share sheet.
+    expect(f.platform.exports.shared).toHaveLength(0);
+    const backup = f.platform.exports.saved[0];
     if (!backup) throw new Error('no backup');
     expect(backup.name).toMatch(/\.pfmbackup$/);
+    // Encrypted: none of the data appears in the file.
+    const asText = new TextDecoder('latin1').decode(backup.data);
+    expect(asText).not.toContain('Food & Dining');
+    expect(asText).not.toContain('Example');
+    expect(await screen.findByText(/Backup saved to Downloads as .*\.pfmbackup/)).toBeInTheDocument();
     expect(await screen.findByText('Backup made')).toBeInTheDocument();
 
     // Spend after the backup; the restore must bring the old balance back.
@@ -54,6 +61,16 @@ describe('backup and restore screen', () => {
       expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000);
     });
     expect(await screen.findByRole('button', { name: 'Undo the last restore' })).toBeInTheDocument();
+  });
+
+  it('saves nothing and says so when the Save screen is closed', async () => {
+    const f = await createFinance();
+    f.platform.exports.cancelSave = true;
+    renderApp(f.security);
+    await userEvent.click(await screen.findByRole('button', { name: 'Make a backup' }));
+    expect(await screen.findByText('Backup not saved. Nothing was written.')).toBeInTheDocument();
+    expect(f.platform.exports.saved).toHaveLength(0);
+    expect(screen.queryByText('Backup made')).not.toBeInTheDocument();
   });
 
   it('says plainly when a file is not a backup', async () => {
