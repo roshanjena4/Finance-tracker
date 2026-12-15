@@ -6,7 +6,8 @@
 #   JDK 21         android/app/capacitor.build.gradle (Capacitor 8 compiles with Java 21)
 #   Gradle 8.14.3  android/gradle/wrapper/gradle-wrapper.properties (the wrapper is used as-is)
 #   AGP 8.13.0     android/build.gradle
-#   SDK 36         android/variables.gradle (compileSdk and targetSdk 36, minSdk 24)
+#   SDK 36         android/variables.gradle (compileSdk and targetSdk 36, minSdk 24), installed
+#                  with the runner's own preinstalled sdkmanager
 #
 # Signing: a debug APK is signed with a debug key. Every runner would make a new one, and Android
 # refuses to update an app signed with a different key. Store one fixed key in the repository
@@ -61,11 +62,16 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK platform 36 and build tools
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+      # The ubuntu runner ships the Android SDK with current command-line tools (ANDROID_HOME).
+      # Use them directly: android-actions/setup-android@v3 replaces them with an older version,
+      # which then fails to read the newer SDK repository at "Loading local repository...".
+      - name: Set up the Android SDK (preinstalled on the runner)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --version
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
 
       - name: Set up Gradle (cache and wrapper check)
         uses: gradle/actions/setup-gradle@v5
