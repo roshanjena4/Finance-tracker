@@ -113,6 +113,7 @@ Source: `src/infrastructure/database/migrations/`. Runner: `src/infrastructure/d
 | 5 | investments | 6 | Implemented, tested (sql.js); rebuilds `transactions` with the same safe procedure as migration 4 |
 | 6 | budgets-recurring-reminders | 7 | Implemented, tested (sql.js); new tables only, no rebuild |
 | 7 | backup-history | 9 | Implemented, tested (sql.js) |
+| 8 | loans | 10 | Implemented, tested (sql.js); rebuilds `transactions` with the same safe procedure as migrations 4 and 5 |
 
 Migration rules, as implemented:
 - **Table rebuilds** (SQLite cannot change constraints in place) set `rebuildsTables: true`. The migrator then follows SQLite's documented procedure: `PRAGMA foreign_keys = OFF` outside the transaction, then create the new table, copy, drop, rename, and recreate the indexes. `PRAGMA foreign_key_check` must return nothing before commit, and foreign keys are switched back on afterwards, even on failure. Triggers that refer to a rebuilt table are dropped and recreated from their original text.
@@ -608,6 +609,31 @@ One row per backup made, restore attempted, safety copy kept or restore undone o
 | created_at | TEXT | UTC |
 
 Backups and restores are described in SECURITY_ARCHITECTURE §5. In short: data tables are copied out whole; a restore replaces them in one transaction and verifies the ledger before committing. `monthly_snapshots` is not built: reports recalculate from the ledger (ACCOUNTING_CONVENTIONS §4e).
+
+## Phase 10 changes (migration 8)
+
+Money borrowed (MASTER_REQUIREMENTS §7 "Borrowing", §16 "Loans payable"), found missing in the Phase 10 requirements review.
+
+### loans
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| lender | TEXT | 1–100; a bank or a person |
+| description | TEXT NULL | ≤ 200 |
+| ledger_account_id | INTEGER | UNIQUE FK → ledger_accounts; a liability, subtype `payable`, whose balance is what is still owed |
+| borrowed_on | TEXT | date; no event of the loan may be dated earlier |
+| interest_rate_bps | INTEGER NULL | 0–10000 |
+| due_date | TEXT NULL | date |
+| notes | TEXT NULL | ≤ 1000 |
+| status, closed_on | TEXT, TEXT NULL | active or closed; closed when the principal is fully repaid, reopened by borrowing more or deleting a repayment |
+| created_at, updated_at | TEXT | UTC |
+
+### transactions (rebuilt)
+
+- `type` also allows `loan`, with new columns `loan_id` (FK → loans) and `loan_action` (borrow, repay, interest), both set if and only if the type is `loan`.
+- CHECK: borrow and repay events have no category; interest has an expense category.
+- New index `idx_transactions_loan (loan_id, transaction_date)`.
 
 ## Planned tables
 

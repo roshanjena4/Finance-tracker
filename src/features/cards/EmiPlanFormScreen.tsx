@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { PAGE_SIZE } from '@/services/transaction-service';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
@@ -25,7 +26,16 @@ export function EmiPlanFormScreen() {
   const data = useLoad(
     async (s) => ({
       card: await s.accounts.get(cardId),
-      purchases: await s.transactions.list({ accountId: cardId, type: 'expense' }),
+      // Every purchase on the card, not just the latest page (a plan can be made for an older one).
+      purchases: await (async () => {
+        const all = [];
+        for (let page = 0; page < 40; page += 1) {
+          const rows = await s.transactions.list({ accountId: cardId, type: 'expense' }, page);
+          all.push(...rows);
+          if (rows.length < PAGE_SIZE) break;
+        }
+        return all;
+      })(),
     }),
     [cardId],
   );
@@ -198,46 +208,57 @@ function EmiForm({
         </section>
       ) : null}
 
-      <Button
-        loading={busy}
-        loadingLabel="Saving"
-        onClick={() => {
-          setError(null);
-          if (!p.ok || p.paise === 0) {
-            setError('Enter the amount converted.');
-            return;
-          }
-          if (rateBps === null || gstBps === null) {
-            setError('Enter the rates as numbers, for example 15 or 15.5.');
-            return;
-          }
-          setBusy(true);
-          services.cards
-            .createEmiPlan({
-              cardId,
-              description,
-              principal: p.paise,
-              months,
-              annualRateBps: rateBps,
-              gstRateBps: gstBps,
-              firstStatementDate: first,
-              purchaseTransactionId: purchaseId,
-            })
-            .then(() => {
-              changed();
-              showSnackbar({ text: 'EMI plan saved' });
-              void navigate(-1);
-            })
-            .catch((e: unknown) => {
-              setError(
-                e instanceof Error && e.name === 'CardError' ? e.message : 'The plan could not be saved.',
-              );
-              setBusy(false);
-            });
-        }}
-      >
-        Save EMI plan
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          loading={busy}
+          loadingLabel="Saving"
+          onClick={() => {
+            setError(null);
+            if (!p.ok || p.paise === 0) {
+              setError('Enter the amount converted.');
+              return;
+            }
+            if (rateBps === null || gstBps === null) {
+              setError('Enter the rates as numbers, for example 15 or 15.5.');
+              return;
+            }
+            setBusy(true);
+            services.cards
+              .createEmiPlan({
+                cardId,
+                description,
+                principal: p.paise,
+                months,
+                annualRateBps: rateBps,
+                gstRateBps: gstBps,
+                firstStatementDate: first,
+                purchaseTransactionId: purchaseId,
+              })
+              .then(() => {
+                changed();
+                showSnackbar({ text: 'EMI plan saved' });
+                void navigate(-1);
+              })
+              .catch((e: unknown) => {
+                setError(
+                  e instanceof Error && e.name === 'CardError' ? e.message : 'The plan could not be saved.',
+                );
+                setBusy(false);
+              });
+          }}
+        >
+          Save EMI plan
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            void navigate(-1);
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
     </div>
   );
 }

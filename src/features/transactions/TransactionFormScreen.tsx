@@ -49,7 +49,9 @@ function valuesFrom(detail: TransactionDetail): TransactionFormValues {
   const t = detail.transaction;
   // Investment events and settlements are edited from their own screens, never this form.
   const type: FormType =
-    t.type === 'shared_expense' || t.type === 'investment' || t.type === 'settlement' ? 'expense' : t.type;
+    t.type === 'shared_expense' || t.type === 'investment' || t.type === 'settlement' || t.type === 'loan'
+      ? 'expense'
+      : t.type;
   return {
     type,
     amount: paiseToText(t.amount),

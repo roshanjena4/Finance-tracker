@@ -9,12 +9,12 @@ import { TextField } from '@/components/forms/TextField';
 import { AddFab } from '@/components/layout/AddFab';
 import { TYPE_LABEL } from '@/components/finance/labels';
 import { formatDate } from '@/utils/dates';
-import { filterFromParams } from './filters';
+import { FILTER_TYPES, KIND_LABEL, SORTS, filterFromParams } from './filters';
 import { TransactionList } from './TransactionList';
 import { useReferenceData } from './use-reference-data';
 import { PendingStrip } from '@/features/recurring/PendingStrip';
 
-const TYPE_OPTIONS = (['expense', 'income', 'transfer', 'refund', 'shared_expense'] as const).map((t) => ({
+const TYPE_OPTIONS = FILTER_TYPES.map((t) => ({
   value: t,
   label: TYPE_LABEL[t],
 }));
@@ -56,6 +56,9 @@ export function TransactionsScreen() {
   const data = reference.status === 'ready' ? reference.data : null;
   const applied: { key: string; label: string }[] = [];
   if (filter.type) applied.push({ key: 'type', label: TYPE_LABEL[filter.type] });
+  if (filter.categoryKind) applied.push({ key: 'kind', label: KIND_LABEL[filter.categoryKind] });
+  if (filter.sort)
+    applied.push({ key: 'sort', label: SORTS.find((s) => s.value === filter.sort)?.label ?? 'Sorted' });
   if (filter.accountId !== undefined)
     applied.push({
       key: 'account',
@@ -143,6 +146,15 @@ export function TransactionsScreen() {
       >
         {data ? (
           <div className="grid gap-1">
+            <PickerField
+              label="Sort by"
+              options={SORTS}
+              value={filter.sort ?? 'newest'}
+              onChange={(v) => {
+                setParam('sort', v === 'newest' ? null : v);
+              }}
+              searchable={false}
+            />
             <PickerField
               label="Type"
               options={TYPE_OPTIONS}

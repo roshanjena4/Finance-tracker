@@ -1,5 +1,6 @@
 import { FileText, Paperclip, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { EditDetailsSheet } from './EditDetailsSheet';
 import { Link, useParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
@@ -57,7 +58,9 @@ export function InvestmentDetailScreen() {
     [investmentId],
   );
   const [pricing, setPricing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState<TransactionRecord | null>(null);
+  const [removingFile, setRemovingFile] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -157,30 +160,37 @@ export function InvestmentDetailScreen() {
       ) : null}
       {inv.notes ? <p className="whitespace-pre-wrap text-ink-2">{inv.notes}</p> : null}
 
-      {actions.length > 0 || market ? (
-        <div className="flex flex-wrap gap-2">
-          {actions.map((a) => (
-            <Link
-              key={a}
-              to={`/investments/${String(inv.id)}/event?action=${a}`}
-              className="inline-flex min-h-[var(--control-h-compact)] items-center rounded-pill bg-paper-3 px-4 text-sm font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              {actionVerb(a, inv.type)}
-            </Link>
-          ))}
-          {market && inv.status === 'active' ? (
-            <Button
-              variant="secondary"
-              size="compact"
-              onClick={() => {
-                setPricing(true);
-              }}
-            >
-              Update price
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {actions.map((a) => (
+          <Link
+            key={a}
+            to={`/investments/${String(inv.id)}/event?action=${a}`}
+            className="inline-flex min-h-[var(--control-h-compact)] items-center rounded-pill bg-paper-3 px-4 text-sm font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {actionVerb(a, inv.type)}
+          </Link>
+        ))}
+        {market && inv.status === 'active' ? (
+          <Button
+            variant="secondary"
+            size="compact"
+            onClick={() => {
+              setPricing(true);
+            }}
+          >
+            Update price
+          </Button>
+        ) : null}
+        <Button
+          variant="secondary"
+          size="compact"
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          Edit details
+        </Button>
+      </div>
 
       <section aria-labelledby="events-heading" className="grid gap-1">
         <h2 id="events-heading" className="text-md">
@@ -248,11 +258,9 @@ export function InvestmentDetailScreen() {
                 {a.mimeType === 'application/pdf' ? 'PDF' : 'Photo'}, {formatDate(a.createdAt.slice(0, 10))}
               </span>
               <IconButton
-                label="Remove"
+                label={`Remove the ${a.mimeType === 'application/pdf' ? 'PDF' : 'photo'} from ${formatDate(a.createdAt.slice(0, 10))}`}
                 onClick={() => {
-                  void services.investments.removeAttachment(inv.id, a.id).then(() => {
-                    changed();
-                  });
+                  setRemovingFile(a.id);
                 }}
               >
                 <Trash2 className="size-5" aria-hidden="true" />
@@ -323,6 +331,19 @@ export function InvestmentDetailScreen() {
           : ''}
       </ConfirmDialog>
 
+      {editing ? (
+        <EditDetailsSheet
+          investment={inv}
+          onClose={() => {
+            setEditing(false);
+          }}
+          onSaved={() => {
+            setEditing(false);
+            changed();
+            showSnackbar({ text: 'Details saved' });
+          }}
+        />
+      ) : null}
       {pricing ? (
         <PriceSheet
           investmentId={inv.id}
@@ -336,6 +357,29 @@ export function InvestmentDetailScreen() {
           }}
         />
       ) : null}
+      <ConfirmDialog
+        open={removingFile !== null}
+        title="Remove this attachment?"
+        confirmLabel="Remove attachment"
+        destructive
+        onCancel={() => {
+          setRemovingFile(null);
+        }}
+        onConfirm={() => {
+          if (removingFile === null) return;
+          services.investments
+            .removeAttachment(inv.id, removingFile)
+            .then(changed)
+            .catch(() => {
+              setError('The attachment could not be removed. Try again.');
+            })
+            .finally(() => {
+              setRemovingFile(null);
+            });
+        }}
+      >
+        The file is deleted from this phone. This cannot be undone.
+      </ConfirmDialog>
     </div>
   );
 }

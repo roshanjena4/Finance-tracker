@@ -170,6 +170,25 @@ Decisions of 14 December 2026:
 - **Net worth history** uses each month's last day (today for the current month), recalculated from the ledger every time. No snapshot table is stored: MASTER_REQUIREMENTS §17 lists `monthly_snapshots` in an initial logical model only, and a calculated history can never drift from the ledger. If reports become slow years from now, a cache can be added without changing any figure.
 - **Never counted:** credit limits (available credit is limit − owed, shown separately), pending recurring entries, and IPO blocked money as a holding (it stays inside the bank balance until allotment).
 
+## 4f. Money borrowed, and rules added in the Phase 10 review
+
+**Loans you owe** (LoanService):
+
+| Event | Debit | Credit | Effect |
+| --- | --- | --- | --- |
+| Borrow ₹1,00,000 into SBI | SBI 1,00,000 | Loan payable 1,00,000 | Not income; net worth unchanged |
+| Repay ₹40,000 principal | Loan payable 40,000 | SBI 40,000 | Not an expense |
+| Pay ₹1,000 interest | Expense 1,000 (its category) | SBI 1,000 | An expense: counts in totals and budgets |
+
+A repayment can't exceed what is still owed, or be dated before the latest event of the loan. Borrowed money can't be deleted while a later repayment relies on it. The balance sheet shows "Loans you owe" separately from credit cards.
+
+**Rules added after the calculation review** (each has a regression test in `src/__tests__/accounting/review-fixes.test.ts`):
+- A card purchase converted to an EMI plan can't be deleted, nor its amount, date, card or type changed, until the plan is deleted. Otherwise the plan would keep subtracting unbilled principal from statements.
+- A refund always carries its expense's current category: editing the expense's category moves its refunds too.
+- No investment event may be dated before the holding was opened. Otherwise it would vanish from past balance sheets.
+- A sale or withdrawal can't be dated before the holding's latest event, so its checks against units and cost are right for its date. Money paid in can't be deleted while a later sale or withdrawal relies on it.
+- An IPO application marked "Not yet blocked" (status `applied`) is no longer shown as blocked money.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.

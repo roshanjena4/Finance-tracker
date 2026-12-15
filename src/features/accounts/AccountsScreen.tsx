@@ -8,11 +8,13 @@ import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { Tabs } from '@/components/common/Tabs';
 import { AccountRow } from '@/components/finance/AccountRow';
 import { AddFab } from '@/components/layout/AddFab';
+import { LoansList } from '@/features/loans/LoansList';
 
 const KINDS = [
   { value: 'bank' as const, label: 'Bank' },
   { value: 'cash' as const, label: 'Cash' },
   { value: 'credit_card' as const, label: 'Credit cards' },
+  { value: 'loan' as const, label: 'Loans' },
 ];
 
 const NOUN = {
@@ -28,7 +30,8 @@ const linkButton =
 export function AccountsScreen() {
   const [params, setParams] = useSearchParams();
   const param = params.get('kind');
-  const kind = param === 'cash' || param === 'credit_card' ? param : 'bank';
+  const tab = param === 'cash' || param === 'credit_card' || param === 'loan' ? param : 'bank';
+  const kind = tab === 'loan' ? 'bank' : tab;
   const noun = NOUN[kind];
   const accounts = useLoad((s) => s.accounts.list(), []);
 
@@ -37,20 +40,23 @@ export function AccountsScreen() {
       <Tabs
         label="Account type"
         options={KINDS}
-        value={kind}
+        value={tab}
         onChange={(next) => {
           setParams({ kind: next }, { replace: true });
         }}
       />
-      {accounts.status === 'loading' ? <SkeletonRows count={3} label="Loading accounts" /> : null}
-      {accounts.status === 'error' ? (
+      {tab === 'loan' ? <LoansList /> : null}
+      {tab !== 'loan' && accounts.status === 'loading' ? (
+        <SkeletonRows count={3} label="Loading accounts" />
+      ) : null}
+      {tab !== 'loan' && accounts.status === 'error' ? (
         <ErrorState
           title="Accounts could not load"
           message="Your data is safe. Try again."
           onRetry={accounts.retry}
         />
       ) : null}
-      {accounts.status === 'ready'
+      {tab !== 'loan' && accounts.status === 'ready'
         ? (() => {
             const ofKind = accounts.data.filter((a) => a.kind === kind);
             const active = ofKind.filter((a) => a.isActive);

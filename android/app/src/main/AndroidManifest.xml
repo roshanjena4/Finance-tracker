@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="false"
@@ -42,4 +43,11 @@
       No INTERNET permission in release builds: financial data never leaves the device
       (MASTER_REQUIREMENTS §2, §4). The debug manifest adds it for Vite live reload only.
     -->
+
+    <!--
+      Reminders are scheduled as inexact alarms (isExactNotification: false), so the exact-alarm
+      permission that @capacitor/local-notifications declares is removed. Google Play allows it
+      only for alarm and calendar apps.
+    -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

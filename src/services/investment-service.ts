@@ -359,6 +359,22 @@ export class InvestmentService {
     if (!allowed.includes(action))
       throw new InvestmentError('That action does not apply to this investment.', 'not-allowed');
     if (!isLedgerDate(input.date)) throw new InvestmentError('Choose a valid date.', 'invalid');
+    // Nothing can happen to a holding before it existed; it would vanish from past balance sheets.
+    if (input.date < inv.openedOn)
+      throw new InvestmentError(
+        `Choose a date on or after ${inv.openedOn}, when this was opened.`,
+        'invalid',
+      );
+    if (action === 'sell' || action === 'withdraw') {
+      // Units and value are checked against the holding as it stands now, which is only right if
+      // nothing is recorded after this date.
+      const last = await new InvestmentRepository(tx).lastEventDate(inv.id);
+      if (last !== null && input.date < last)
+        throw new InvestmentError(
+          `Date a sale or withdrawal on or after ${last}, the last thing recorded here.`,
+          'order',
+        );
+    }
     if (!Number.isSafeInteger(input.amount) || input.amount <= 0 || input.amount > MAX_ABS_PAISE) {
       throw new InvestmentError('Enter an amount more than ₹0.', 'invalid');
     }
@@ -506,7 +522,13 @@ export class InvestmentService {
           : event.investmentAction === 'buy' || event.investmentAction === 'opening'
             ? totals.unitsMilli - unitDelta
             : totals.unitsMilli;
-      if (bookAfter < 0 || unitsAfter < 0)
+      // Money paid in cannot be removed while a later sale or withdrawal relies on it.
+      const isInflow = ['buy', 'opening', 'salary_contribution', 'interest_credited'].includes(
+        event.investmentAction ?? '',
+      );
+      const laterOutflow =
+        isInflow && (await new InvestmentRepository(tx).hasOutflowOnOrAfter(inv.id, event.date, event.id));
+      if (bookAfter < 0 || unitsAfter < 0 || laterOutflow)
         throw new InvestmentError('Delete the later sale or withdrawal first.', 'order');
       await this.accounting.reverseIn(tx, event.journalEntryId, 'Investment event deleted');
       const now = this.iso();

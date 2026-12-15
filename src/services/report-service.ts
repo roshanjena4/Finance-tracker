@@ -50,6 +50,8 @@ export interface BalanceSheet {
   otherAssets: number;
   assets: number;
   cardsOwed: number;
+  /** Money borrowed and not yet repaid (MASTER_REQUIREMENTS §16 loans payable). */
+  loansOwed: number;
   otherLiabilities: number;
   liabilities: number;
   netWorth: number;
@@ -207,6 +209,7 @@ export class ReportService {
     let receivables = 0;
     let otherAssets = 0;
     let cardsOwed = 0;
+    let loansOwed = 0;
     let otherLiabilities = 0;
     for (const account of await ledger.listAccounts()) {
       const balance = naturalBalance(account.type, raw.get(account.id) ?? 0);
@@ -219,6 +222,7 @@ export class ReportService {
         else otherAssets += balance;
       } else if (account.type === 'liability') {
         if (account.subtype === 'credit_card') cardsOwed += balance;
+        else if (account.subtype === 'payable') loansOwed += balance;
         else otherLiabilities += balance;
       }
     }
@@ -226,7 +230,7 @@ export class ReportService {
     for (const h of holdings) byType.set(h.investment.type, (byType.get(h.investment.type) ?? 0) + h.value);
     const investmentsTotal = holdings.reduce((sum, h) => sum + h.value, 0);
     const assets = bank + cash + investmentsTotal + receivables + otherAssets;
-    const liabilities = cardsOwed + otherLiabilities;
+    const liabilities = cardsOwed + loansOwed + otherLiabilities;
     return {
       asOf,
       bank,
@@ -237,6 +241,7 @@ export class ReportService {
       otherAssets,
       assets,
       cardsOwed,
+      loansOwed,
       otherLiabilities,
       liabilities,
       netWorth: assets - liabilities,
@@ -524,6 +529,7 @@ export class ReportService {
     const liabilitiesOf = (r: MonthReport) =>
       map([
         ['cards', { label: 'Credit cards', amount: r.sheet.cardsOwed }],
+        ['loans', { label: 'Loans you owe', amount: r.sheet.loansOwed }],
         ['other', { label: 'Other liabilities', amount: r.sheet.otherLiabilities }],
         ['total', { label: 'Total liabilities', amount: r.sheet.liabilities }],
       ]);
@@ -580,7 +586,12 @@ export class ReportService {
         'other',
         'total',
       ]),
-      liabilities: ordered(compareFigures(liabilitiesOf(ra), liabilitiesOf(rb)), ['cards', 'other', 'total']),
+      liabilities: ordered(compareFigures(liabilitiesOf(ra), liabilitiesOf(rb)), [
+        'cards',
+        'loans',
+        'other',
+        'total',
+      ]),
     };
   }
 

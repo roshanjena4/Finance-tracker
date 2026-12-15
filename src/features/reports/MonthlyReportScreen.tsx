@@ -224,6 +224,11 @@ export function MonthlyReportScreen() {
                   <Row label="Credit cards owed">
                     <AmountText value={r.sheet.cardsOwed} kind="owed" />
                   </Row>
+                  {r.sheet.loansOwed !== 0 ? (
+                    <Row label="Loans you owe">
+                      <AmountText value={r.sheet.loansOwed} kind="owed" />
+                    </Row>
+                  ) : null}
                   <Row label="Total liabilities" strong>
                     <AmountText value={r.sheet.liabilities} />
                   </Row>

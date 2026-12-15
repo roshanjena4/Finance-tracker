@@ -118,6 +118,7 @@ export function reportTables(r: MonthReport): ReportTable[] {
       ...(r.sheet.otherAssets !== 0 ? [['Other assets', r.sheet.otherAssets]] : []),
       ['Total assets', r.sheet.assets],
       ['Credit cards owed', r.sheet.cardsOwed],
+      ...(r.sheet.loansOwed !== 0 ? [['Loans you owe', r.sheet.loansOwed]] : []),
       ...(r.sheet.otherLiabilities !== 0 ? [['Other liabilities', r.sheet.otherLiabilities]] : []),
       ['Total liabilities', r.sheet.liabilities],
       ['Net worth', r.sheet.netWorth],

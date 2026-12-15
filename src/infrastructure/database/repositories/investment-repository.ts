@@ -274,6 +274,25 @@ export class InvestmentRepository {
     );
   }
 
+  /** The date of the latest active event, or null. */
+  async lastEventDate(id: number): Promise<string | null> {
+    const [row] = await this.db.query(
+      "SELECT MAX(transaction_date) AS d FROM transactions WHERE investment_id = ? AND status = 'active'",
+      [id],
+    );
+    return row ? readNullableString(row, 'd') : null;
+  }
+
+  /** True when a sale or withdrawal (other than `exceptId`) is dated on or after `date`. */
+  async hasOutflowOnOrAfter(id: number, date: string, exceptId: number): Promise<boolean> {
+    const [row] = await this.db.query(
+      `SELECT COUNT(*) AS n FROM transactions WHERE investment_id = ? AND status = 'active' AND id <> ?
+       AND investment_action IN ('sell', 'withdraw') AND transaction_date >= ?`,
+      [id, exceptId, date],
+    );
+    return row ? readInteger(row, 'n') > 0 : false;
+  }
+
   /** The latest price entered on or before `asOf` (or ever, without it). */
   async latestValuation(id: number, asOf?: string): Promise<{ date: string; priceE4: number } | null> {
     const [row] = await this.db.query(

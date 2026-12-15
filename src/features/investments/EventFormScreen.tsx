@@ -271,9 +271,21 @@ export function EventFormScreen() {
           setDescription(e.target.value);
         }}
       />
-      <Button className="mt-2" loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-        Save
-      </Button>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          Save
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            if (location.key !== 'default') void navigate(-1);
+            else void navigate(`/investments/${String(investmentId)}`, { replace: true });
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
     </div>
   );
 }

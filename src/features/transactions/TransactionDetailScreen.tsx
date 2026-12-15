@@ -17,7 +17,7 @@ import { TransferIcon } from '@/components/finance/transfer-icon';
 import {
   CHARGE_LABEL,
   TYPE_LABEL,
-  amountKindFor,
+  amountKindOf,
   deleteEffect,
   transactionTitle,
 } from '@/components/finance/labels';
@@ -106,7 +106,7 @@ export function TransactionDetailScreen() {
         )}
         <div className="min-w-0">
           <p className="truncate text-sm text-muted">{transactionTitle(t)}</p>
-          <AmountText value={t.amount} kind={amountKindFor(t.type)} size="figure" />
+          <AmountText value={t.amount} kind={amountKindOf(t)} size="figure" />
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone="neutral">{TYPE_LABEL[t.type]}</Badge>
             {deleted ? (
@@ -250,7 +250,15 @@ export function TransactionDetailScreen() {
           Open the investment to change or delete this
         </Link>
       ) : null}
-      {!deleted && t.type !== 'investment' ? (
+      {!deleted && t.type === 'loan' && t.loanId !== null ? (
+        <Link
+          to={`/loans/${String(t.loanId)}`}
+          className="inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-pill bg-paper-3 px-6 font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Open the loan to change or delete this
+        </Link>
+      ) : null}
+      {!deleted && t.type !== 'investment' && t.type !== 'loan' ? (
         <div className="grid gap-2">
           {t.type !== 'settlement' ? (
             <Link

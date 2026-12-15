@@ -15,6 +15,7 @@ export const TYPE_LABEL: Record<TransactionRecord['type'], string> = {
   cashback: 'Cashback',
   investment: 'Investment',
   settlement: 'Received back',
+  loan: 'Loan',
 };
 
 export function amountKindFor(type: TransactionRecord['type']): AmountKind {
@@ -25,6 +26,12 @@ export function amountKindFor(type: TransactionRecord['type']): AmountKind {
   return 'expense';
 }
 
+/** Like amountKindFor, but interest paid on a loan is an expense. */
+export function amountKindOf(t: Pick<TransactionRecord, 'type' | 'loanAction'>): AmountKind {
+  if (t.type === 'loan') return t.loanAction === 'interest' ? 'expense' : 'transfer';
+  return amountKindFor(t.type);
+}
+
 export function transactionTitle(t: TransactionRecord): string {
   if (t.type === 'transfer') return `To ${t.toAccountName ?? 'account'}`;
   if (t.type === 'card_payment') return `Paid ${t.toAccountName ?? 'card'}`;
@@ -32,6 +39,14 @@ export function transactionTitle(t: TransactionRecord): string {
   if (t.type === 'investment' && t.investmentAction)
     return `${actionLabel(t.investmentAction, t.investmentType)}: ${t.investmentName ?? 'investment'}`;
   if (t.type === 'settlement') return `Received from ${t.personName ?? 'someone'}`;
+  if (t.type === 'loan') {
+    const lender = t.loanLender ?? 'the lender';
+    return t.loanAction === 'borrow'
+      ? `Borrowed from ${lender}`
+      : t.loanAction === 'repay'
+        ? `Repaid ${lender}`
+        : `Interest to ${lender}`;
+  }
   return t.merchant ?? t.description ?? t.categoryName ?? TYPE_LABEL[t.type];
 }
 
@@ -61,6 +76,8 @@ export function deleteEffect(t: TransactionRecord, money: (paise: number) => str
   switch (t.type) {
     case 'investment':
       return `${t.investmentName ?? 'The investment'} and ${account} go back to how they were before.`;
+    case 'loan':
+      return `The loan from ${t.loanLender ?? 'the lender'} and ${account} go back to how they were before.`;
     case 'settlement':
       return `${account} goes down by ${amount}, and ${t.personName ?? 'they'} owe ${amount} again.`;
     case 'transfer':

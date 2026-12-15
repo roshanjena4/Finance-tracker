@@ -2,7 +2,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef, useState } from 'react';
 import { PrivacyCover } from '@/components/security/PrivacyCover';
-import { shouldLockOnReturn } from '@/domain/security/auto-lock';
+import { AUTO_LOCK_AFTER_MS, shouldLockOnReturn } from '@/domain/security/auto-lock';
 import { useSecurity } from './security-context';
 
 /**
@@ -14,6 +14,7 @@ export function AppLifecycle() {
   const { status, lock } = useSecurity();
   const [covered, setCovered] = useState(false);
   const backgroundedAt = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusRef = useRef(status);
   const lockRef = useRef(lock);
   useEffect(() => {
@@ -26,8 +27,15 @@ export function AppLifecycle() {
       if (!active) {
         backgroundedAt.current = Date.now();
         setCovered(true);
+        // Lock (and close the database) after 30 s even if the person never comes back. Android
+        // may pause timers in the background; the check on return below still applies then.
+        timer.current = setTimeout(() => {
+          if (statusRef.current.kind === 'unlocked') void lockRef.current();
+        }, AUTO_LOCK_AFTER_MS);
         return;
       }
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
       const lockNow = shouldLockOnReturn(backgroundedAt.current, Date.now());
       backgroundedAt.current = null;
       if (lockNow && statusRef.current.kind === 'unlocked') {
@@ -45,6 +53,7 @@ export function AppLifecycle() {
       });
       return () => {
         void listener.then((handle) => handle.remove());
+        if (timer.current !== null) clearTimeout(timer.current);
       };
     }
     const onVisibility = () => {
@@ -53,6 +62,7 @@ export function AppLifecycle() {
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      if (timer.current !== null) clearTimeout(timer.current);
     };
   }, []);
 

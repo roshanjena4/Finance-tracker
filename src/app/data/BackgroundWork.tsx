@@ -16,7 +16,10 @@ export function BackgroundWork() {
   useEffect(() => {
     if (generated.current) return;
     generated.current = true;
-    services.exports.clearTemporary().catch(() => undefined);
+    services.exports.clearTemporary().catch((error: unknown) => {
+      // Not fatal, but a leftover plaintext export must not go unnoticed; the next export retries.
+      console.warn('Temporary exports could not be cleared', error instanceof Error ? error.name : 'unknown');
+    });
     services.recurring.generate(todayLocal()).then(
       (created) => {
         if (created > 0) changed();

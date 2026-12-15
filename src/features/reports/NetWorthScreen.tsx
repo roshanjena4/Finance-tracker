@@ -86,6 +86,12 @@ export function NetWorthScreen() {
               <span className="text-ink-2">Credit cards owed</span>
               <AmountText value={data.data.sheet.cardsOwed} kind="owed" />
             </div>
+            {data.data.sheet.loansOwed !== 0 ? (
+              <div className="flex min-h-[var(--row-1)] items-center justify-between border-t border-rule py-2">
+                <span className="text-ink-2">Loans you owe</span>
+                <AmountText value={data.data.sheet.loansOwed} kind="owed" />
+              </div>
+            ) : null}
           </section>
           <p className="text-sm text-muted">
             Stocks and mutual funds count at the latest price you had entered by each month end; jewellery and

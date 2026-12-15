@@ -63,47 +63,51 @@ export function IncomeExpenseChart({
         />
       }
     >
-      <div className="h-56">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={data}
-            barGap={2}
-            barCategoryGap="28%"
-            margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
-          >
-            <CartesianGrid vertical={false} stroke="var(--color-rule)" />
-            <XAxis
-              dataKey="month"
-              tickFormatter={short}
-              tickLine={false}
-              axisLine={{ stroke: 'var(--color-rule)' }}
-              tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
-            />
-            <YAxis
-              tickFormatter={(v: number) => formatINRCompact(v)}
-              tickLine={false}
-              axisLine={false}
-              width={64}
-              tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
-            />
-            <Tooltip content={<TooltipBox />} cursor={{ fill: 'var(--color-paper-3)' }} />
-            <Bar
-              dataKey="income"
-              fill="var(--color-chart-income)"
-              maxBarSize={24}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="expenses"
-              fill="var(--color-chart-expense)"
-              maxBarSize={24}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      {data.every((d) => d.income === 0 && d.expenses === 0) ? (
+        <p className="py-6 text-sm text-muted">No income or expenses in these months yet.</p>
+      ) : (
+        <div className="h-56">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={data}
+              barGap={2}
+              barCategoryGap="28%"
+              margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
+            >
+              <CartesianGrid vertical={false} stroke="var(--color-rule)" />
+              <XAxis
+                dataKey="month"
+                tickFormatter={short}
+                tickLine={false}
+                axisLine={{ stroke: 'var(--color-rule)' }}
+                tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
+              />
+              <YAxis
+                tickFormatter={(v: number) => formatINRCompact(v)}
+                tickLine={false}
+                axisLine={false}
+                width={64}
+                tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
+              />
+              <Tooltip content={<TooltipBox />} cursor={{ fill: 'var(--color-paper-3)' }} />
+              <Bar
+                dataKey="income"
+                fill="var(--color-chart-income)"
+                maxBarSize={24}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="expenses"
+                fill="var(--color-chart-expense)"
+                maxBarSize={24}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </ChartFrame>
   );
 }

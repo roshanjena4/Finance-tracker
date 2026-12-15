@@ -60,7 +60,8 @@ export type TransactionErrorReason =
   | 'refund-too-large'
   | 'refund-target'
   | 'has-refunds'
-  | 'type-change';
+  | 'type-change'
+  | 'has-emi';
 
 export class TransactionError extends Error {
   constructor(
@@ -93,6 +94,7 @@ const ACCOUNT_KIND_TEXT: Record<TransactionType, string> = {
   cashback: 'Cashback is credited to a credit card.',
   investment: 'Investments are paid from and into bank or cash accounts.',
   settlement: 'Money received goes into a bank or cash account.',
+  loan: 'Loans are borrowed into and repaid from bank or cash accounts.',
 };
 
 /**
@@ -359,8 +361,8 @@ export class TransactionService {
       if (!current) throw new TransactionError('This transaction no longer exists.', 'not-found');
       if (current.status === 'deleted')
         throw new TransactionError('A deleted transaction cannot be edited.', 'deleted');
-      if (current.type === 'investment' || current.type === 'settlement') {
-        throw new TransactionError('Change this from its investment or person page.', 'type-change');
+      if (current.type === 'investment' || current.type === 'settlement' || current.type === 'loan') {
+        throw new TransactionError('Change this from its investment, loan or person page.', 'type-change');
       }
       if ((current.type === 'refund') !== (input.type === 'refund')) {
         throw new TransactionError(
@@ -381,13 +383,25 @@ export class TransactionService {
           );
         }
       }
+      if (await repo.hasEmiPlan(id)) {
+        // The EMI schedule is built on this purchase's amount, date and card.
+        const changed =
+          input.type !== current.type ||
+          input.amount !== current.amount ||
+          input.date !== current.date ||
+          input.accountId !== current.accountId;
+        if (changed)
+          throw new TransactionError(
+            'This purchase is on an EMI plan. Delete the plan on the card’s page before changing its amount, date or card.',
+            'has-emi',
+          );
+      }
       const { draft, shares } = await this.prepare(tx, input, current);
       const entryId = await this.accounting.replaceIn(tx, current.journalEntryId, draft);
-      await repo.update(id, {
-        ...(await this.withRefundCategory(tx, input, this.write(input, entryId))),
-        now: this.iso(),
-      });
+      const write = await this.withRefundCategory(tx, input, this.write(input, entryId));
+      await repo.update(id, { ...write, now: this.iso() });
       await repo.replaceParticipants(id, shares);
+      if (input.type !== 'refund') await repo.syncRefundCategories(id, write.categoryId, this.iso());
     });
   }
 
@@ -398,11 +412,17 @@ export class TransactionService {
       const current = await repo.get(id);
       if (!current) throw new TransactionError('This transaction no longer exists.', 'not-found');
       if (current.status === 'deleted') return;
-      if (current.type === 'investment' || current.type === 'settlement') {
-        throw new TransactionError('Delete this from its investment or person page.', 'type-change');
+      if (current.type === 'investment' || current.type === 'settlement' || current.type === 'loan') {
+        throw new TransactionError('Delete this from its investment, loan or person page.', 'type-change');
       }
       if (await repo.activeRefundCount(id)) {
         throw new TransactionError('Delete the refunds on this expense first.', 'has-refunds');
+      }
+      if (await repo.hasEmiPlan(id)) {
+        throw new TransactionError(
+          'This purchase is on an EMI plan. Delete the plan on the card’s page first.',
+          'has-emi',
+        );
       }
       await this.accounting.reverseIn(tx, current.journalEntryId, 'Transaction deleted');
       await repo.markDeleted(id, this.iso());

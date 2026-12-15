@@ -4,6 +4,8 @@ import type { RouteMeta } from '@/constants/navigation';
 import { AccountDetailScreen } from '@/features/accounts/AccountDetailScreen';
 import { AccountFormScreen } from '@/features/accounts/AccountFormScreen';
 import { AccountsScreen } from '@/features/accounts/AccountsScreen';
+import { LoanDetailScreen } from '@/features/loans/LoanDetailScreen';
+import { LoanFormScreen } from '@/features/loans/LoanFormScreen';
 import { BudgetFormScreen } from '@/features/budgets/BudgetFormScreen';
 import { BudgetsScreen } from '@/features/budgets/BudgetsScreen';
 import { PendingScreen } from '@/features/recurring/PendingScreen';
@@ -57,6 +59,8 @@ export const routes: RouteObject[] = [
       { path: 'accounts/new', element: <AccountFormScreen />, handle: meta('New account', true) },
       { path: 'accounts/:id', element: <AccountDetailScreen />, handle: meta('Account', true) },
       { path: 'accounts/:id/edit', element: <AccountFormScreen />, handle: meta('Edit account', true) },
+      { path: 'loans/new', element: <LoanFormScreen />, handle: meta('New loan', true) },
+      { path: 'loans/:id', element: <LoanDetailScreen />, handle: meta('Loan', true) },
       { path: 'cards/:id', element: <CardDetailScreen />, handle: meta('Credit card', true) },
       {
         path: 'cards/:id/statements/:statementId',

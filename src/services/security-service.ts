@@ -38,6 +38,7 @@ import type { Platform } from '@/infrastructure/platform/platform';
 
 /** The escrow file: the database key sealed under the recovery key. */
 export const ESCROW_FILE = 'key-escrow.json';
+const ESCROW_TEMP_FILE = 'key-escrow.json.tmp';
 
 export type SecurityStatus =
   /** First run: no PIN and no data yet. */
@@ -151,7 +152,10 @@ export class SecurityService {
       await this.platform.files.delete(ESCROW_FILE);
       return { kind: 'needs-setup' };
     }
-    return this.lockedStatus(await security.getLockout());
+    const lockout = await security.getLockout();
+    // Read what the lock screen needs, then close again: nothing stays open while locked.
+    await this.closeDatabase();
+    return this.lockedStatus(lockout);
   }
 
   private lockedStatus(lockout: LockoutState): SecurityStatus {
@@ -201,12 +205,19 @@ export class SecurityService {
     return constantTimeEqual(hash, fromBase64(record.hash));
   }
 
+  /**
+   * Writes the escrow without ever leaving no valid copy: the new one goes to a temporary file
+   * first, and readEscrow() falls back to it if the app stops between the two writes.
+   */
   private async writeEscrow(escrow: KeyEscrow): Promise<void> {
-    await this.platform.files.write(ESCROW_FILE, utf8(JSON.stringify(escrow)));
+    const data = utf8(JSON.stringify(escrow));
+    await this.platform.files.write(ESCROW_TEMP_FILE, data);
+    await this.platform.files.write(ESCROW_FILE, data);
+    await this.platform.files.delete(ESCROW_TEMP_FILE);
   }
 
-  private async readEscrow(): Promise<KeyEscrow | null> {
-    const bytes = await this.platform.files.read(ESCROW_FILE);
+  private async readEscrowFile(name: string): Promise<KeyEscrow | null> {
+    const bytes = await this.platform.files.read(name);
     if (!bytes) return null;
     try {
       const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
@@ -214,6 +225,11 @@ export class SecurityService {
     } catch {
       return null;
     }
+  }
+
+  /** The escrow, or the newer copy left by a write that was interrupted. */
+  private async readEscrow(): Promise<KeyEscrow | null> {
+    return (await this.readEscrowFile(ESCROW_TEMP_FILE)) ?? (await this.readEscrowFile(ESCROW_FILE));
   }
 
   /** Seals the database key under a new recovery key and returns the key's groups for display. */
@@ -302,16 +318,17 @@ export class SecurityService {
 
     const record = await security.getPin();
     if (!record) throw new SecurityError('The app is not set up.');
+    // The attempt is counted before the slow check, so killing the app mid-check cannot skip it.
+    const next = recordFailure(lockout, this.now());
+    await security.saveLockout(next, this.iso());
     if (await this.pinMatches(pin, record)) {
-      if (lockout.failedAttempts > 0) await security.saveLockout(NO_LOCKOUT, this.iso());
+      await security.saveLockout(NO_LOCKOUT, this.iso());
       this.unlocked = true;
       return { ok: true };
     }
 
-    const next = recordFailure(lockout, this.now());
     const now = this.iso();
     await driver.transaction(async (tx) => {
-      await new SecurityRepository(tx).saveLockout(next, now);
       const audit = new AuditLogRepository(tx);
       await audit.append('security.unlock_failed', now, undefined, { attempt: next.failedAttempts });
       if (next.lockedUntil !== null) await audit.append('security.lockout_started', now);
@@ -324,9 +341,15 @@ export class SecurityService {
     };
   }
 
-  /** Locks the app and closes the database, so no data stays open in memory. */
+  /**
+   * Locks the app and closes the database, so no data stays open in memory. Any export still in
+   * the temporary folder is removed too.
+   */
   async lock(): Promise<void> {
     await this.closeDatabase();
+    await this.platform.exports.clearTemporary().catch((error: unknown) => {
+      console.warn('Temporary exports could not be cleared', error instanceof Error ? error.name : 'unknown');
+    });
   }
 
   async changePin(
@@ -341,9 +364,13 @@ export class SecurityService {
     const wait = remainingWait(lockout, this.now());
     if (wait > 0) return { ok: false, reason: 'locked-out', waitMs: wait };
     const record = await security.getPin();
+    const next = recordFailure(lockout, this.now());
+    await security.saveLockout(next, this.iso()); // counted before the slow check, as in unlock()
     if (!record || !(await this.pinMatches(currentPin, record))) {
-      const next = recordFailure(lockout, this.now());
-      await security.saveLockout(next, this.iso());
+      await new AuditLogRepository(driver).append('security.unlock_failed', this.iso(), undefined, {
+        attempt: next.failedAttempts,
+        during: 'change-pin',
+      });
       return {
         ok: false,
         reason: 'wrong-pin',
@@ -351,6 +378,7 @@ export class SecurityService {
         waitMs: remainingWait(next, this.now()),
       };
     }
+    await security.saveLockout(NO_LOCKOUT, this.iso());
     const pinRecord = await this.newPinRecord(newPin);
     const now = this.iso();
     await driver.transaction(async (tx) => {

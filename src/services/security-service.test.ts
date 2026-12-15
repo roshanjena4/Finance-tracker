@@ -164,3 +164,26 @@ describe('SecurityService', () => {
     expect(await service.status()).toMatchObject({ kind: 'unlocked' });
   });
 });
+
+describe('keys are generated, never hardcoded (MASTER_REQUIREMENTS §24)', () => {
+  it('two installs get different database and attachment keys', async () => {
+    const { createUnlockedSecurity } = await import('@/test-utils/security');
+    const { SecurityRepository } = await import('@/infrastructure/database/repositories/security-repository');
+    const a = await createUnlockedSecurity();
+    const b = await createUnlockedSecurity();
+    const ra = new SecurityRepository(a.service.database);
+    const rb = new SecurityRepository(b.service.database);
+    expect(await ra.getDatabaseKey()).not.toBe(await rb.getDatabaseKey());
+    expect(await ra.getAttachmentKey()).not.toBe(await rb.getAttachmentKey());
+    expect(a.recoveryKey).not.toBe(b.recoveryKey);
+    expect((await ra.getDatabaseKey()).length).toBe(64); // 256 bits as hex
+  });
+
+  it('locking closes the database and keeps it closed on the lock screen', async () => {
+    const { createUnlockedSecurity } = await import('@/test-utils/security');
+    const { service } = await createUnlockedSecurity();
+    await service.lock();
+    expect(await service.status()).toMatchObject({ kind: 'locked' });
+    expect(() => service.database).toThrow();
+  });
+});

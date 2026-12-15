@@ -39,6 +39,10 @@ export interface TransactionRecord {
   realizedGain: number | null;
   personId: number | null;
   personName: string | null;
+  /** For loan events: the loan, what happened, and who lent the money. */
+  loanId: number | null;
+  loanAction: LoanAction | null;
+  loanLender: string | null;
   description: string | null;
   merchant: string | null;
   notes: string | null;
@@ -71,10 +75,26 @@ export interface TransactionFilter {
   /** Matches either side of a transfer. */
   accountId?: number;
   paymentMethodId?: number;
+  /** One loan's events. */
+  loanId?: number;
+  /** Only transactions under an income or an expense category: what the month's totals count. */
+  categoryKind?: 'income' | 'expense';
+  sort?: TransactionSort;
   type?: TransactionType;
   /** Searches description, merchant, notes, category and account names. */
   search?: string;
 }
+
+export type LoanAction = 'borrow' | 'repay' | 'interest';
+export type TransactionSort = 'newest' | 'oldest' | 'largest' | 'smallest';
+
+const ORDER: Record<TransactionSort, string> = {
+  newest: 't.transaction_date DESC, t.id DESC',
+  oldest: 't.transaction_date ASC, t.id ASC',
+  largest: 't.amount_paise DESC, t.transaction_date DESC, t.id DESC',
+  smallest: 't.amount_paise ASC, t.transaction_date DESC, t.id DESC',
+};
+const LOAN_ACTIONS: readonly LoanAction[] = ['borrow', 'repay', 'interest'];
 
 const TYPES: readonly TransactionType[] = [
   'income',
@@ -87,6 +107,7 @@ const TYPES: readonly TransactionType[] = [
   'cashback',
   'investment',
   'settlement',
+  'loan',
 ];
 
 const SELECT = `
@@ -96,12 +117,13 @@ const SELECT = `
          c.icon AS category_icon, c.color AS category_color, t.payment_method_id, pm.name AS payment_method_name,
          t.refund_of_transaction_id, t.description, t.merchant, t.notes, t.created_at, t.updated_at,
          t.investment_id, i.name AS investment_name, i.type AS investment_type, t.investment_action, t.units_milli,
-         t.realized_gain_paise, t.person_id, pe.name AS person_name,
+         t.realized_gain_paise, t.person_id, pe.name AS person_name, t.loan_id, t.loan_action, lo.lender AS loan_lender,
          (SELECT COUNT(*) FROM transaction_attachments x WHERE x.transaction_id = t.id) AS attachment_count
   FROM transactions t
   LEFT JOIN accounts a ON a.id = t.account_id
   LEFT JOIN investments i ON i.id = t.investment_id
   LEFT JOIN people pe ON pe.id = t.person_id
+  LEFT JOIN loans lo ON lo.id = t.loan_id
   LEFT JOIN accounts ta ON ta.id = t.to_account_id
   LEFT JOIN categories c ON c.id = t.category_id
   LEFT JOIN categories pc ON pc.id = c.parent_id
@@ -144,6 +166,9 @@ function toRecord(row: SqlRow): TransactionRecord {
     realizedGain: readNullableInteger(row, 'realized_gain_paise'),
     personId: readNullableInteger(row, 'person_id'),
     personName: readNullableString(row, 'person_name'),
+    loanId: readNullableInteger(row, 'loan_id'),
+    loanAction: LOAN_ACTIONS.find((k) => k === readNullableString(row, 'loan_action')) ?? null,
+    loanLender: readNullableString(row, 'loan_lender'),
     description: readNullableString(row, 'description'),
     merchant: readNullableString(row, 'merchant'),
     notes: readNullableString(row, 'notes'),
@@ -188,9 +213,9 @@ export class TransactionRepository {
     return result.lastInsertId;
   }
 
-  /** An investment event or a settlement: the fields ordinary transactions do not use. */
+  /** An investment event, a settlement or a loan event: the fields ordinary transactions do not use. */
   async insertSpecial(input: {
-    type: 'investment' | 'settlement';
+    type: 'investment' | 'settlement' | 'loan';
     journalEntryId: number;
     date: string;
     amount: number;
@@ -202,15 +227,17 @@ export class TransactionRepository {
     unitsMilli: number | null;
     realizedGain: number | null;
     personId: number | null;
+    loanId?: number | null;
+    loanAction?: LoanAction | null;
     description: string | null;
     notes: string | null;
     now: string;
   }): Promise<number> {
     const result = await this.db.run(
       `INSERT INTO transactions (type, status, journal_entry_id, transaction_date, amount_paise, account_id, category_id,
-         payment_method_id, investment_id, investment_action, units_milli, realized_gain_paise, person_id, description, notes,
-         created_at, updated_at)
-       VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         payment_method_id, investment_id, investment_action, units_milli, realized_gain_paise, person_id, loan_id, loan_action,
+         description, notes, created_at, updated_at)
+       VALUES (?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.type,
         input.journalEntryId,
@@ -224,6 +251,8 @@ export class TransactionRepository {
         input.unitsMilli,
         input.realizedGain,
         input.personId,
+        input.loanId ?? null,
+        input.loanAction ?? null,
         input.description,
         input.notes,
         input.now,
@@ -270,6 +299,23 @@ export class TransactionRepository {
   }
 
   /** Active transactions, newest first, filtered, a page at a time. */
+  /** True when the transaction is a card purchase converted to an EMI plan. */
+  async hasEmiPlan(id: number): Promise<boolean> {
+    const [row] = await this.db.query(
+      'SELECT COUNT(*) AS n FROM emi_plans WHERE purchase_transaction_id = ?',
+      [id],
+    );
+    return row ? readInteger(row, 'n') > 0 : false;
+  }
+
+  /** Refunds take their expense's category (ACCOUNTING_CONVENTIONS §4d), also after it changes. */
+  async syncRefundCategories(expenseId: number, categoryId: number | null, now: string): Promise<void> {
+    await this.db.run(
+      'UPDATE transactions SET category_id = ?, updated_at = ? WHERE refund_of_transaction_id = ? AND category_id IS NOT ?',
+      [categoryId, now, expenseId, categoryId],
+    );
+  }
+
   async list(
     filter: TransactionFilter,
     page: { limit: number; offset: number },
@@ -296,6 +342,14 @@ export class TransactionRepository {
       where.push('t.payment_method_id = ?');
       params.push(filter.paymentMethodId);
     }
+    if (filter.loanId !== undefined) {
+      where.push('t.loan_id = ?');
+      params.push(filter.loanId);
+    }
+    if (filter.categoryKind !== undefined) {
+      where.push('c.kind = ?');
+      params.push(filter.categoryKind);
+    }
     if (filter.type) {
       where.push('t.type = ?');
       params.push(filter.type);
@@ -306,13 +360,13 @@ export class TransactionRepository {
       where.push(
         `(t.description LIKE ? ESCAPE '\\' OR t.merchant LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\'
           OR c.name LIKE ? ESCAPE '\\' OR pc.name LIKE ? ESCAPE '\\' OR a.name LIKE ? ESCAPE '\\'
-          OR i.name LIKE ? ESCAPE '\\' OR pe.name LIKE ? ESCAPE '\\')`,
+          OR i.name LIKE ? ESCAPE '\\' OR pe.name LIKE ? ESCAPE '\\' OR lo.lender LIKE ? ESCAPE '\\')`,
       );
-      params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern, pattern);
     }
     params.push(page.limit, page.offset);
     const rows = await this.db.query(
-      `${SELECT} WHERE ${where.join(' AND ')} ORDER BY t.transaction_date DESC, t.id DESC LIMIT ? OFFSET ?`,
+      `${SELECT} WHERE ${where.join(' AND ')} ORDER BY ${ORDER[filter.sort ?? 'newest']} LIMIT ? OFFSET ?`,
       params,
     );
     return rows.map(toRecord);

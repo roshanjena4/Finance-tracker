@@ -8,6 +8,7 @@ import type { CreditCardService } from '@/services/credit-card-service';
 import type { ExportService } from '@/services/export-service';
 import type { InvestmentService } from '@/services/investment-service';
 import type { IpoService } from '@/services/ipo-service';
+import type { LoanService } from '@/services/loan-service';
 import type { NetWorthService } from '@/services/net-worth-service';
 import type { NotificationService } from '@/services/notification-service';
 import type { PeopleService } from '@/services/people-service';
@@ -35,6 +36,7 @@ export interface FinanceServices {
   reports: ReportService;
   exports: ExportService;
   backups: BackupService;
+  loans: LoanService;
 }
 
 export interface FinanceContextValue {

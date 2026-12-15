@@ -37,8 +37,8 @@ export const NEXT_STATUSES: Readonly<Record<IpoStatus, readonly IpoStatus[]>> = 
 };
 
 /** Statuses during which part of the applied amount is still held back in the bank. */
+// 'applied' is left out: the person said the bank has not blocked the amount yet.
 const HOLDING_BACK: readonly IpoStatus[] = [
-  'applied',
   'amount_blocked',
   'partially_allotted',
   'not_allotted',

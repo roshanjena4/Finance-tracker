@@ -46,7 +46,7 @@ export class ReportRepository {
     return new Map(rows.map((r) => [readInteger(r, 'id'), readInteger(r, 'total')]));
   }
 
-  /** Total paid towards a card in a period (bill payments and refunds or cashback credited to it). */
+  /** Card bill payments made in a period (refunds and cashback credited to the card are not included). */
   async cardCredits(cardId: number, from: string, to: string): Promise<{ payments: number; count: number }> {
     const [row] = await this.db.query(
       `SELECT COALESCE(SUM(amount_paise), 0) AS total, COUNT(*) AS n FROM transactions

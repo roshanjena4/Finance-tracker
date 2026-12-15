@@ -56,7 +56,7 @@ src/
                   PaymentMethodService, TransactionService, CreditCardService,
                   InvestmentService, IpoService, PeopleService, NetWorthService,
                   BudgetService, RecurringService, ReminderService, NotificationService,
-                  ReportService, ExportService, BackupService, theme mode
+                  ReportService, ExportService, BackupService, LoanService, theme mode
   app/data/       FinanceProvider (services while unlocked), useLoad (reloads after changes) and
                   BackgroundWork (creates due recurring entries on unlock; after each change
                   notifies budget crossings and reschedules device notifications)
@@ -148,3 +148,23 @@ Safe areas: `capacitor.config.ts` sets `SystemBars.insetsHandling: 'native'` and
 | `npm run lint` / `lint:fix`                             | ESLint                               |
 | `npm run format` / `format:check`                       | Prettier                             |
 | `npm run android:sync` / `android:open` / `android:run` | Capacitor Android workflow           |
+
+## Mandatory services (MASTER_REQUIREMENTS §21)
+
+| Required service            | Implemented by                                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TransactionService          | `services/transaction-service.ts`                                                                                                                                                       |
+| AccountingService           | `services/accounting-service.ts`                                                                                                                                                        |
+| AccountBalanceService       | `services/account-balance-service.ts`                                                                                                                                                   |
+| CreditCardService           | `services/credit-card-service.ts`                                                                                                                                                       |
+| BudgetService               | `services/budget-service.ts`                                                                                                                                                            |
+| InvestmentService           | `services/investment-service.ts` (stocks, funds, gold and silver, deposits, PPF/EPF), with `ipo-service.ts` and `people-service.ts`                                                     |
+| LoanService                 | `services/loan-service.ts` (money you borrowed). Loans you _gave_ are investments of type `loan_given` in InvestmentService, because they are assets with the same event model.         |
+| AssetService                | InvestmentService, types `physical_metal` and `other_asset`. They share InvestmentService's event model (buy, sell, withdraw) and ledger handling; a separate class would duplicate it. |
+| NetWorthService             | `services/net-worth-service.ts`; dated balance sheets in `report-service.ts`                                                                                                            |
+| ReportService               | `services/report-service.ts` (+ `export-service.ts`)                                                                                                                                    |
+| RecurringTransactionService | `services/recurring-service.ts` (`RecurringService`)                                                                                                                                    |
+| BackupService               | `services/backup-service.ts`                                                                                                                                                            |
+| SecurityService             | `services/security-service.ts`                                                                                                                                                          |
+
+Supporting services: CategoryService, PaymentMethodService, AccountService, AttachmentService, NotificationService, ReminderService.

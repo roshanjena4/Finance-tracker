@@ -3,12 +3,20 @@ import { Link } from 'react-router';
 import { AmountText } from '@/components/common/AmountText';
 import type { TransactionRecord } from '@/services/transaction-service';
 import { cn } from '@/utils/cn';
+import { formatDate } from '@/utils/dates';
 import { CategoryGlyph } from './CategoryGlyph';
-import { TYPE_LABEL, amountKindFor, transactionTitle } from './labels';
+import { TYPE_LABEL, amountKindOf, transactionTitle } from './labels';
 import { TransferIcon } from './transfer-icon';
 
 /** One transaction in a list: what it was, where it came from, and the signed amount. */
-export function TransactionRow({ transaction: t }: { transaction: TransactionRecord }) {
+export function TransactionRow({
+  transaction: t,
+  showDate = false,
+}: {
+  transaction: TransactionRecord;
+  /** For lists not grouped by day. */
+  showDate?: boolean;
+}) {
   const title = transactionTitle(t);
   const category = t.categoryName
     ? `${t.categoryParentName ? `${t.categoryParentName} › ` : ''}${t.categoryName}`
@@ -40,14 +48,14 @@ export function TransactionRow({ transaction: t }: { transaction: TransactionRec
       <span className="min-w-0">
         <span className="block truncate font-medium">{title}</span>
         <span className="flex items-center gap-1 text-sm text-muted">
-          <span className="truncate">{meta}</span>
+          <span className="truncate">{showDate ? `${formatDate(t.date)}, ${meta}` : meta}</span>
           {t.attachmentCount > 0 ? (
             <Paperclip className="size-3.5 shrink-0" aria-label="Has attachments" />
           ) : null}
         </span>
       </span>
       <span className="grid justify-items-end">
-        <AmountText value={t.amount} kind={amountKindFor(t.type)} />
+        <AmountText value={t.amount} kind={amountKindOf(t)} />
         {t.type === 'shared_expense' || t.type === 'refund' ? (
           <span className="text-xs text-muted">{TYPE_LABEL[t.type]}</span>
         ) : null}

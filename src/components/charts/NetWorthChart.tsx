@@ -47,44 +47,53 @@ export function NetWorthChart({ data, title = 'Net worth' }: { data: NetWorthPoi
         />
       }
     >
-      <div className="h-56">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-rule)" />
-            <XAxis
-              dataKey="month"
-              tickFormatter={short}
-              tickLine={false}
-              axisLine={{ stroke: 'var(--color-rule)' }}
-              tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
-            />
-            <YAxis
-              tickFormatter={(v: number) => formatINRCompact(v)}
-              tickLine={false}
-              axisLine={false}
-              width={64}
-              tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
-            />
-            <Tooltip content={<TooltipBox />} cursor={{ stroke: 'var(--color-muted)', strokeWidth: 1 }} />
-            <Line
-              type="linear"
-              dataKey="netWorth"
-              stroke="var(--color-chart-line)"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              dot={{ r: 4, fill: 'var(--color-chart-line)', stroke: 'var(--color-paper-2)', strokeWidth: 2 }}
-              activeDot={{
-                r: 6,
-                fill: 'var(--color-chart-line)',
-                stroke: 'var(--color-paper-2)',
-                strokeWidth: 2,
-              }}
-              isAnimationActive={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+      {data.every((d) => d.netWorth === 0) ? (
+        <p className="py-6 text-sm text-muted">Nothing recorded in these months yet.</p>
+      ) : (
+        <div className="h-56">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--color-rule)" />
+              <XAxis
+                dataKey="month"
+                tickFormatter={short}
+                tickLine={false}
+                axisLine={{ stroke: 'var(--color-rule)' }}
+                tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
+              />
+              <YAxis
+                tickFormatter={(v: number) => formatINRCompact(v)}
+                tickLine={false}
+                axisLine={false}
+                width={64}
+                tick={{ fill: 'var(--color-muted)', fontSize: 13 }}
+              />
+              <Tooltip content={<TooltipBox />} cursor={{ stroke: 'var(--color-muted)', strokeWidth: 1 }} />
+              <Line
+                type="linear"
+                dataKey="netWorth"
+                stroke="var(--color-chart-line)"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                dot={{
+                  r: 4,
+                  fill: 'var(--color-chart-line)',
+                  stroke: 'var(--color-paper-2)',
+                  strokeWidth: 2,
+                }}
+                activeDot={{
+                  r: 6,
+                  fill: 'var(--color-chart-line)',
+                  stroke: 'var(--color-paper-2)',
+                  strokeWidth: 2,
+                }}
+                isAnimationActive={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </ChartFrame>
   );
 }

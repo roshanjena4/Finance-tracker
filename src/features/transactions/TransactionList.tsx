@@ -16,7 +16,7 @@ function groupByDate(rows: readonly TransactionRecord[]): [string, TransactionRe
   return [...groups.entries()];
 }
 
-/** Transactions grouped by day, newest first, loaded a page at a time. */
+/** Transactions grouped by day (or a flat list when sorted by amount), loaded a page at a time. */
 export function TransactionList({
   filter,
   emptyTitle,
@@ -60,20 +60,31 @@ export function TransactionList({
   }
   return (
     <div className="grid gap-4">
-      {groupByDate(result.data.rows).map(([date, rows]) => (
-        <section key={date} aria-label={dayHeading(date)}>
-          <h3 className="sticky top-[calc(var(--topbar-h)+env(safe-area-inset-top,0px))] z-[var(--z-raised)] bg-paper py-1 font-body text-sm font-medium tracking-normal text-muted">
-            {dayHeading(date)}
-          </h3>
-          <ul>
-            {rows.map((row) => (
-              <li key={row.id}>
-                <TransactionRow transaction={row} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {filter.sort === 'largest' || filter.sort === 'smallest' ? (
+        <ul aria-label="Transactions by amount">
+          {result.data.rows.map((row) => (
+            <li key={row.id}>
+              <TransactionRow transaction={row} showDate />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {(filter.sort === 'largest' || filter.sort === 'smallest' ? [] : groupByDate(result.data.rows)).map(
+        ([date, rows]) => (
+          <section key={date} aria-label={dayHeading(date)}>
+            <h3 className="sticky top-[calc(var(--topbar-h)+env(safe-area-inset-top,0px))] z-[var(--z-raised)] bg-paper py-1 font-body text-sm font-medium tracking-normal text-muted">
+              {dayHeading(date)}
+            </h3>
+            <ul>
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <TransactionRow transaction={row} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ),
+      )}
       {result.data.more ? (
         <Button
           variant="secondary"

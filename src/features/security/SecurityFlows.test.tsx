@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SecurityProvider } from '@/app/security/SecurityProvider';
 import type { SecurityService } from '@/services/security-service';
@@ -69,13 +69,18 @@ describe('security flows', () => {
     await service.lock();
     await renderGate(service);
 
-    for (let i = 0; i < 5; i += 1) {
+    // Each wrong PIN is answered before the next is typed (waiting on the answer, not on "not busy",
+    // which could pass before the check had even started).
+    for (let left = 4; left >= 1; left -= 1) {
       await typePin('000001');
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: '0' })).not.toHaveAttribute('aria-busy');
-      });
+      expect(
+        await screen.findByText(
+          `Wrong PIN. ${String(left)} ${left === 1 ? 'attempt' : 'attempts'} left before a wait.`,
+        ),
+      ).toBeInTheDocument();
     }
-    expect(await screen.findByText(/Too many attempts\. Try again in 0:30\./)).toBeInTheDocument();
+    await typePin('000001');
+    expect(await screen.findByText(/Too many attempts\. Try again in 0:(29|30)\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1' })).toBeDisabled();
   });
 

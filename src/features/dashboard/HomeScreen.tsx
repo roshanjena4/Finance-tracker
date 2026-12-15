@@ -144,11 +144,11 @@ export function HomeScreen() {
                     }
                   />
                   <ul>
-                    <FigureRow to={`/transactions?type=income&from=${from}&to=${to}`} label="Income">
+                    <FigureRow to={`/transactions?kind=income&from=${from}&to=${to}`} label="Income">
                       <AmountText value={d.month.income} kind="income" />
                     </FigureRow>
                     <FigureRow
-                      to={`/transactions?type=expense&from=${from}&to=${to}`}
+                      to={`/transactions?kind=expense&from=${from}&to=${to}`}
                       label="Expenses"
                       detail="What you bore: your share, less refunds"
                     >
@@ -184,6 +184,11 @@ export function HomeScreen() {
                         detail={`${formatINRInline(d.availableCredit)} credit available`}
                       >
                         <AmountText value={s.cardsOwed} kind="owed" />
+                      </FigureRow>
+                    ) : null}
+                    {s.loansOwed !== 0 ? (
+                      <FigureRow to="/accounts?kind=loan" label="Loans you owe">
+                        <AmountText value={s.loansOwed} kind="owed" />
                       </FigureRow>
                     ) : null}
                     <FigureRow to="/investments" label="Investments and assets">

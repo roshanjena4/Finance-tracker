@@ -157,9 +157,21 @@ export function IpoFormScreen() {
       <p className="py-2 text-sm text-muted">
         The amount stays in your bank balance and net worth, marked as blocked, until shares are allotted.
       </p>
-      <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
-        Save application
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button loading={busy} loadingLabel="Saving" onClick={() => void submit()}>
+          Save application
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            if (location.key !== 'default') void navigate(-1);
+            else void navigate('/investments', { replace: true });
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
     </div>
   );
 }

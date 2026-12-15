@@ -65,9 +65,12 @@ The PIN verifier is separate from the database key (MASTER_REQUIREMENTS §18). K
 **Interrupted setup:** if the app dies after storing the key but before the database exists, or after creating the database but before saving the PIN, the next start detects this. It discards the empty database and the key, then starts setup again (tested). If it dies after saving the PIN but before the recovery key is confirmed, the next unlock issues a new recovery key, which replaces the unseen one.
 
 **Unlock:** open the database with the stored key, check the lockout, then verify the PIN in constant time.
-- Success resets the counter.
-- Failure records the attempt and audits it, and starts a wait from the 5th failure: 30 s, 1 min, 5 min, 15 min, then 1 h.
-- The database closes on every lock, so no data stays open in memory while locked.
+- The attempt is counted before the slow PIN check (Phase 10 review), so killing the app during the check cannot skip it. Success resets the counter; Change PIN works the same way.
+- Failure is audited, and a wait starts from the 5th failure: 30 s, 1 min, 5 min, 15 min, then 1 h.
+- The database closes on every lock and stays closed on the lock screen: the start-up check reads the lockout state and closes it again (fixed in Phase 10; it used to stay open).
+- Going to the background starts a 30-second timer that locks the app even if the person never returns; if Android pauses the timer, the check on return still locks it.
+- Locking also clears any export left in the temporary folder.
+- The key escrow is written to a temporary file first and then over the old one; reading prefers the newer copy, so an interrupted write never leaves the recovery key without an escrow.
 
 **Forgotten PIN:** enter the recovery key. It opens the escrow, and the recovered key must match the plugin's stored key. Then choose a new PIN. The data is untouched.
 
@@ -124,3 +127,4 @@ Each item has to be confirmed on a real Android phone (Android 7 or later; ideal
 10. Notifications (Phase 7): turning on Allow notifications shows Android 13+'s permission prompt; scheduled notifications appear at 9:00 with generic text only, survive a reboot, and nothing appears when notifications are off or blocked. The plugin is asked for inexact alarms, so it never opens the "Alarms & reminders" settings screen.
 11. Exports (Phase 8): after the warning, the share sheet opens with the file; it can be saved to Files or sent; the temporary copy in the cache folder is gone after the next export and after unlocking. PDFs show ₹ and Indian grouping correctly.
 12. Backups (Phase 9): a backup saved to Files, Drive and a USB drive through the share sheet; picking the file back with the system file picker (the WebView's file chooser); a restore on a second phone using the recovery key; and timing for a backup with many photo attachments (everything is held in memory while the file is made).
+13. Release permissions (Phase 10): run `aapt dump permissions app-release.apk` (or check the merged manifest in Android Studio). It must not list INTERNET or SCHEDULE_EXACT_ALARM (removed with `tools:node="remove"`; reminders use inexact alarms). The FileProvider exposes only `cache/exports/`.
