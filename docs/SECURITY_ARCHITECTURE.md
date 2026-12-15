@@ -50,6 +50,7 @@ The PIN verifier is separate from the database key (MASTER_REQUIREMENTS §18). K
 - The passphrase is kept in `EncryptedSharedPreferences` under a Keystore `MasterKey` (AES256_GCM). That meets the "Android Keystore-backed secure key storage" requirement.
 - Its `encryption` mode first encrypts a new database with a **built-in default passphrase** (`"sqlite secret"`) and only then re-keys it. **The app never uses that mode.** It stores its own key first and then creates the database in `secret` mode, so the default passphrase never touches user data.
 - After opening, `NativeSqlCipherDriver` checks `isDatabaseEncrypted` and refuses to continue if the file is not encrypted. Ordinary SQLite can't be used silently (MASTER_REQUIREMENTS §3).
+  - The plugin tests a file by opening it with no password. A brand-new database is a 0-byte file until its first write, and an empty file passes that test, so on a new database the driver first writes the header page (`PRAGMA user_version` set to its current value), then checks. Found on the first device test, December 2026.
 
 `androidx.security:security-crypto` is deprecated upstream but still functional. If the plugin moves away from it, this document and the key store adapter must be reviewed.
 

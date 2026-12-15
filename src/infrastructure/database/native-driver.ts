@@ -38,6 +38,7 @@ export class NativeSqlCipherDriver implements SqlDriver {
       ? await sqlite.retrieveConnection(DATABASE_NAME, false)
       : await sqlite.createConnection(DATABASE_NAME, true, 'secret', 1, false);
     await db.open();
+    await NativeSqlCipherDriver.writeFirstPage(db);
     const check = await sqlite.isDatabaseEncrypted(DATABASE_NAME);
     if (!check.result) {
       await db.close().catch(() => undefined);
@@ -45,6 +46,26 @@ export class NativeSqlCipherDriver implements SqlDriver {
     }
     await db.execute('PRAGMA foreign_keys = ON;', false);
     return new NativeSqlCipherDriver(sqlite, db);
+  }
+
+  /**
+   * SQLite writes nothing to a new database file until its first change, so a just-created
+   * database is a 0-byte file. The plugin's isDatabaseEncrypted() tests a file by opening it with
+   * no password, which an empty file passes, so it would report a new database as unencrypted.
+   * Writing the header page (keyed by SQLCipher, like every page) before the check makes the
+   * check meaningful. user_version is set to the value it already has: the app does not use it,
+   * and the plugin reads it only for upgrade steps, which this app never passes.
+   */
+  private static async writeFirstPage(db: SQLiteDBConnection): Promise<void> {
+    const tables = await db.query('SELECT count(*) AS n FROM sqlite_master');
+    const first: unknown = tables.values?.[0];
+    const count = typeof first === 'object' && first !== null && 'n' in first ? Number(first.n) : 0;
+    if (count > 0) return;
+    const version = await db.query('PRAGMA user_version');
+    const row: unknown = version.values?.[0];
+    const current =
+      typeof row === 'object' && row !== null && 'user_version' in row ? Number(row.user_version) : 0;
+    await db.execute(`PRAGMA user_version = ${String(Number.isInteger(current) ? current : 0)};`, false);
   }
 
   private executor(inTransaction: boolean): SqlExecutor {
