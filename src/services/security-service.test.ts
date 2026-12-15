@@ -163,6 +163,25 @@ describe('SecurityService', () => {
     await service.setUp(PIN);
     expect(await service.status()).toMatchObject({ kind: 'unlocked' });
   });
+
+  it('a failed setup removes what it created, so the next start offers setup again', async () => {
+    const { service, platform } = setup();
+    const write = platform.files.write.bind(platform.files);
+    let failWrites = true;
+    platform.files.write = (name, data) =>
+      failWrites ? Promise.reject(new Error('disk full')) : write(name, data);
+
+    await expect(service.setUp(PIN)).rejects.toThrow('disk full');
+    expect(await platform.databaseExists()).toBe(false);
+    expect(await platform.keyStore.hasKey()).toBe(false);
+    expect(await platform.files.read(ESCROW_FILE)).toBeNull();
+
+    const restarted = new SecurityService(platform, OPTIONS);
+    expect(await restarted.status()).toEqual({ kind: 'needs-setup' });
+    failWrites = false;
+    await restarted.setUp(PIN);
+    expect(await restarted.status()).toMatchObject({ kind: 'unlocked' });
+  });
 });
 
 describe('keys are generated, never hardcoded (MASTER_REQUIREMENTS §24)', () => {

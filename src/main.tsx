@@ -8,6 +8,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { BootError } from './app/BootError';
+import { describeError, showErrorDetails } from './app/error-details';
 import { UnsupportedPlatformError, createPlatform } from './infrastructure/platform/create-platform';
 import { MigrationError } from './infrastructure/database/migrator';
 import { SecurityService } from './services/security-service';
@@ -37,7 +38,9 @@ async function boot(): Promise<void> {
       error instanceof UnsupportedPlatformError || error instanceof MigrationError
         ? error.message
         : 'Secure storage could not be opened on this phone.';
-    root.render(<BootError message={message} />);
+    root.render(
+      <BootError message={message} details={showErrorDetails ? describeError(error) : undefined} />,
+    );
   }
 }
 

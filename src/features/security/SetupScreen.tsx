@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ErrorDetails } from '@/app/BootError';
+import { describeError, showErrorDetails } from '@/app/error-details';
 import { useSecurity } from '@/app/security/security-context';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
@@ -12,6 +14,7 @@ export function SetupScreen() {
   const [step, setStep] = useState<'intro' | 'pin'>('intro');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [failureDetails, setFailureDetails] = useState<string | null>(null);
 
   if (step === 'intro') {
     return (
@@ -38,6 +41,7 @@ export function SetupScreen() {
           Setup could not finish. Nothing was saved; try again.
         </Banner>
       ) : null}
+      {failed && failureDetails ? <ErrorDetails details={failureDetails} /> : null}
       {busy ? (
         <p role="status" className="flex items-center justify-center gap-2 text-muted">
           <Spinner /> Encrypting your data…
@@ -54,7 +58,8 @@ export function SetupScreen() {
               setFreshRecoveryKey(recoveryKeyGroups);
               await refresh();
             })
-            .catch(() => {
+            .catch((error: unknown) => {
+              setFailureDetails(showErrorDetails ? describeError(error) : null);
               setFailed(true);
               setBusy(false);
             });

@@ -52,6 +52,10 @@ jobs:
 
       - name: Build the web app
         run: npm run build
+        env:
+          # Test builds only: show technical error text on screen (src/app/error-details.ts),
+          # because this APK is tested without a cable or logcat. Never set for a release build.
+          VITE_SHOW_ERROR_DETAILS: 'true'
 
       - name: Sync the Capacitor Android project
         run: npx cap sync android

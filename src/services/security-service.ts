@@ -256,6 +256,25 @@ export class SecurityService {
     if (await this.platform.databaseExists()) throw new SecurityError('The app is already set up.');
     if (await this.platform.keyStore.hasKey()) await this.platform.discardIncompleteSetup();
 
+    try {
+      return await this.createFirstRun(pin);
+    } catch (error) {
+      // Nothing the person entered exists yet besides the PIN, so remove everything this attempt
+      // created (key, database, escrow). Otherwise the half-made database would stop the app from
+      // starting, and "nothing was saved" would not be true.
+      await this.discardFailedSetup();
+      throw error;
+    }
+  }
+
+  private async discardFailedSetup(): Promise<void> {
+    await this.closeDatabase().catch(() => undefined);
+    await this.platform.discardIncompleteSetup().catch(() => undefined);
+    await this.platform.files.delete(ESCROW_TEMP_FILE).catch(() => undefined);
+    await this.platform.files.delete(ESCROW_FILE).catch(() => undefined);
+  }
+
+  private async createFirstRun(pin: string): Promise<{ recoveryKeyGroups: string[] }> {
     const databaseKey = randomBytes(32);
     const databaseKeyHex = toHex(databaseKey);
     wipe(databaseKey);
