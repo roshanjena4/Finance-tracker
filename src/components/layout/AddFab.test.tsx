@@ -20,30 +20,32 @@ async function renderAt(path: string) {
   return router;
 }
 
-describe('the Add button follows the current tab', () => {
+describe('the Add button: one "+" that adds what the current screen is about', () => {
   it.each([
-    ['/', 'Add transaction', '/transactions/new'],
-    ['/transactions', 'Add transaction', '/transactions/new'],
-    ['/accounts', 'Add account', '/accounts/new?kind=bank'],
-    ['/accounts?kind=cash', 'Add cash', '/accounts/new?kind=cash'],
-    ['/accounts?kind=credit_card', 'Add card', '/accounts/new?kind=credit_card'],
-    ['/accounts?kind=loan', 'Add loan', '/loans/new'],
+    ['/', 'Add a transaction', '/transactions/new'],
+    ['/transactions', 'Add a transaction', '/transactions/new'],
+    ['/wealth', 'Add a bank account', '/accounts/new?kind=bank'],
+    ['/wealth?tab=cash', 'Add a cash account', '/accounts/new?kind=cash'],
+    ['/wealth?tab=cards', 'Add a credit card', '/accounts/new?kind=credit_card'],
+    ['/wealth?tab=loans', 'Add a loan', '/loans/new'],
   ])('on %s it is "%s" and opens %s', async (path, label, target) => {
     await renderAt(path);
-    expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', target);
+    const fab = await screen.findByRole('link', { name: label });
+    expect(fab).toHaveAttribute('href', target);
+    expect(fab).toHaveTextContent(''); // icon only
   });
 
-  it('follows a switch between account sections without leaving the tab', async () => {
-    const router = await renderAt('/accounts');
-    await screen.findByRole('link', { name: 'Add account' });
+  it('follows a switch between Wealth sections without leaving the tab', async () => {
+    const router = await renderAt('/wealth');
+    await screen.findByRole('link', { name: 'Add a bank account' });
     await userEvent.click(screen.getByRole('tab', { name: 'Loans' }));
-    expect(await screen.findByRole('link', { name: 'Add loan' })).toHaveAttribute('href', '/loans/new');
-    expect(router.state.location.pathname).toBe('/accounts');
+    expect(await screen.findByRole('link', { name: 'Add a loan' })).toHaveAttribute('href', '/loans/new');
+    expect(router.state.location.pathname).toBe('/wealth');
   });
 
   it('on Investments it asks what to add, IPO applications included', async () => {
-    await renderAt('/investments');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add investment' }));
+    await renderAt('/wealth?tab=investments');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add an investment or IPO' }));
     const sheet = await screen.findByRole('dialog', { name: 'What are you adding?' });
     expect(within(sheet).getByRole('link', { name: 'IPO application' })).toHaveAttribute(
       'href',

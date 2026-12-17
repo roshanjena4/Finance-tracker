@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/common/Button';
 import { Chip } from '@/components/common/Chip';
@@ -7,12 +7,36 @@ import { BottomSheet } from '@/components/common/Overlay';
 import { PickerField } from '@/components/forms/PickerField';
 import { TextField } from '@/components/forms/TextField';
 import { AddFab } from '@/components/layout/AddFab';
+import { useSwipeTabs } from '@/components/layout/screen-chrome';
+import { cn } from '@/utils/cn';
 import { TYPE_LABEL } from '@/components/finance/labels';
 import { formatDate } from '@/utils/dates';
 import { FILTER_TYPES, KIND_LABEL, SORTS, filterFromParams } from './filters';
 import { TransactionList } from './TransactionList';
 import { useReferenceData } from './use-reference-data';
 import { PendingStrip } from '@/features/recurring/PendingStrip';
+
+/** The quick filters above the list (owner's brief, December 2026), swipeable like tabs. */
+const QUICK = [
+  { value: 'all', label: 'All', params: {} },
+  { value: 'expense', label: 'Expenses', params: { kind: 'expense' } },
+  { value: 'income', label: 'Income', params: { kind: 'income' } },
+  { value: 'loans', label: 'Loans', params: { type: 'loan' } },
+  { value: 'shared', label: 'Shared', params: { type: 'shared_expense' } },
+] as const;
+type Quick = (typeof QUICK)[number]['value'];
+
+function quickOf(params: URLSearchParams): Quick | null {
+  const kind = params.get('kind');
+  const type = params.get('type');
+  if (kind && type) return null;
+  if (kind === 'expense') return 'expense';
+  if (kind === 'income') return 'income';
+  if (type === 'loan') return 'loans';
+  if (type === 'shared_expense') return 'shared';
+  if (!kind && !type) return 'all';
+  return null;
+}
 
 const TYPE_OPTIONS = FILTER_TYPES.map((t) => ({
   value: t,
@@ -53,10 +77,32 @@ export function TransactionsScreen() {
     });
   };
 
+  const quick = quickOf(params);
+  const quickIndex = QUICK.findIndex((q) => q.value === quick);
+  const chooseQuick = useCallback(
+    (index: number) => {
+      const option = QUICK[index];
+      if (!option) return;
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('kind');
+          next.delete('type');
+          for (const [k, v] of Object.entries(option.params)) next.set(k, v);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
+  useSwipeTabs(Math.max(quickIndex, 0), QUICK.length, chooseQuick);
+
   const data = reference.status === 'ready' ? reference.data : null;
   const applied: { key: string; label: string }[] = [];
-  if (filter.type) applied.push({ key: 'type', label: TYPE_LABEL[filter.type] });
-  if (filter.categoryKind) applied.push({ key: 'kind', label: KIND_LABEL[filter.categoryKind] });
+  if (filter.type && quick === null) applied.push({ key: 'type', label: TYPE_LABEL[filter.type] });
+  if (filter.categoryKind && quick === null)
+    applied.push({ key: 'kind', label: KIND_LABEL[filter.categoryKind] });
   if (filter.sort)
     applied.push({ key: 'sort', label: SORTS.find((s) => s.value === filter.sort)?.label ?? 'Sorted' });
   if (filter.accountId !== undefined)
@@ -76,12 +122,12 @@ export function TransactionsScreen() {
   if (filter.from) applied.push({ key: 'from', label: `From ${formatDate(filter.from)}` });
   if (filter.to) applied.push({ key: 'to', label: `Until ${formatDate(filter.to)}` });
 
-  const filtered = applied.length > 0 || Boolean(filter.search);
+  const filtered = applied.length > 0 || Boolean(filter.search) || quick !== 'all';
 
   return (
     <div className="grid gap-3 pb-20">
       <PendingStrip />
-      <div className="flex min-h-[var(--control-h)] items-center gap-2 rounded-inner bg-paper-2 px-3 shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]">
+      <div className="flex min-h-[var(--control-h)] items-center gap-2 rounded-pill bg-paper-2 pr-1 pl-4 shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]">
         <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
         <input
           type="search"
@@ -105,16 +151,47 @@ export function TransactionsScreen() {
             <X className="size-5" aria-hidden="true" />
           </button>
         ) : null}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Chip
+        <button
+          type="button"
+          aria-label={applied.length > 0 ? `Filters, ${String(applied.length)} applied` : 'Filters'}
+          className="relative grid size-10 place-items-center rounded-pill text-ink-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
           onClick={() => {
             setSheetOpen(true);
           }}
         >
-          <SlidersHorizontal className="size-4" aria-hidden="true" />
-          Filters
-        </Chip>
+          <SlidersHorizontal className="size-5" aria-hidden="true" />
+          {applied.length > 0 ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 size-2 rounded-pill bg-accent-text"
+            />
+          ) : null}
+        </button>
+      </div>
+      <div
+        role="group"
+        aria-label="Show"
+        className="-mx-[var(--screen-pad)] flex gap-2 overflow-x-auto px-[var(--screen-pad)] [scrollbar-width:none]"
+      >
+        {QUICK.map((q) => (
+          <button
+            key={q.value}
+            type="button"
+            aria-pressed={quick === q.value}
+            onClick={() => {
+              chooseQuick(QUICK.indexOf(q));
+            }}
+            className={cn(
+              'min-h-[var(--control-h-compact)] shrink-0 rounded-pill px-4 text-sm font-medium transition-colors duration-[var(--dur-short)]',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+              quick === q.value ? 'bg-accent-tint text-accent-text' : 'bg-paper-3 text-ink-2 hover:bg-rule',
+            )}
+          >
+            {q.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {applied.map((a) => (
           <Chip
             key={a.key}
@@ -129,6 +206,7 @@ export function TransactionsScreen() {
 
       <TransactionList
         filter={filter}
+        monthTotals={!filtered}
         emptyTitle={filtered ? 'Nothing matches' : 'No transactions yet'}
         emptyText={
           filtered
@@ -232,7 +310,7 @@ export function TransactionsScreen() {
           </div>
         ) : null}
       </BottomSheet>
-      <AddFab label="Add transaction" to="/transactions/new" />
+      <AddFab label="Add a transaction" to="/transactions/new" />
     </div>
   );
 }

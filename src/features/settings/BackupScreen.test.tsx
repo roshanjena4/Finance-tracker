@@ -36,6 +36,9 @@ describe('backup and restore screen', () => {
     expect(asText).not.toContain('Food & Dining');
     expect(asText).not.toContain('Example');
     expect(await screen.findByText(/Backup saved to Downloads as .*\.pfmbackup/)).toBeInTheDocument();
+    // The Backup card now says when the last one was made; the history sits in a collapsed card.
+    expect(await screen.findByText(/^Last backup: .* · 0 transactions$/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Backup history/ }));
     expect(await screen.findByText('Backup made')).toBeInTheDocument();
 
     // Spend after the backup; the restore must bring the old balance back.
@@ -70,13 +73,14 @@ describe('backup and restore screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Make a backup' }));
     expect(await screen.findByText('Backup not saved. Nothing was written.')).toBeInTheDocument();
     expect(f.platform.exports.saved).toHaveLength(0);
-    expect(screen.queryByText('Backup made')).not.toBeInTheDocument();
+    expect(screen.getByText('No backup made on this phone yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Backup history/ })).not.toBeInTheDocument();
   });
 
   it('says plainly when a file is not a backup', async () => {
     const f = await createFinance();
     renderApp(f.security);
-    await screen.findByRole('button', { name: 'Choose a backup file' });
+    await screen.findByRole('button', { name: 'Choose backup file' });
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error('no file input');
     await userEvent.upload(input, new File(['hello'], 'notes.pfmbackup'));

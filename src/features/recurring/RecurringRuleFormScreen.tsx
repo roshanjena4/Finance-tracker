@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
@@ -13,6 +13,7 @@ import { Switch } from '@/components/common/Switch';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
 import { CurrencyField } from '@/components/forms/CurrencyField';
 import { PickerField, type PickerOption } from '@/components/forms/PickerField';
+import { Stepper } from '@/components/forms/Stepper';
 import { TextField } from '@/components/forms/TextField';
 import { groupIndian, parseRupeesToPaise } from '@/domain/money/money';
 import { describeSchedule, MAX_EVERY, type Frequency } from '@/domain/recurring/schedule';
@@ -72,6 +73,7 @@ function RuleForm({ reference, existing }: { reference: Reference; existing: Rec
   const [methodId, setMethodId] = useState<number | null>(existing?.paymentMethodId ?? null);
   const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
   const [every, setEvery] = useState(String(existing?.every ?? 1));
+  const unitId = useId();
   const [startDate, setStartDate] = useState(existing?.startDate ?? todayLocal());
   const [hasEnd, setHasEnd] = useState(existing?.endDate != null);
   const [endDate, setEndDate] = useState(existing?.endDate ?? '');
@@ -286,24 +288,37 @@ function RuleForm({ reference, existing }: { reference: Reference; existing: Rec
 
       <fieldset className="grid gap-1 pt-3">
         <legend className="text-md">Schedule</legend>
-        <div className="grid gap-2">
-          <TextField
+        {/* One row: Every [− 1 +] [Months ▾]. */}
+        <div className="flex items-center gap-2">
+          <Stepper
             label="Every"
-            inputMode="numeric"
-            value={every}
-            maxLength={2}
-            onChange={(e) => {
-              setEvery(e.target.value.replace(/\D/g, ''));
+            value={Number.isInteger(everyNumber) && everyNumber >= 1 ? everyNumber : 1}
+            min={1}
+            max={MAX_EVERY}
+            unit={(UNITS.find((u) => u.value === frequency)?.label ?? '').toLowerCase()}
+            onChange={(n) => {
+              setEvery(String(n));
             }}
+            className="min-w-0 flex-1"
           />
-          <SegmentedControl
-            label="Unit"
-            options={UNITS}
+          <label className="sr-only" htmlFor={unitId}>
+            Repeat unit
+          </label>
+          <select
+            id={unitId}
             value={frequency}
-            onChange={(v) => {
-              setFrequency(v);
+            onChange={(e) => {
+              const next = UNITS.find((u) => u.value === e.target.value);
+              if (next) setFrequency(next.value);
             }}
-          />
+            className="min-h-[var(--touch)] shrink-0 rounded-pill bg-paper-2 px-4 text-base font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {UNITS.map((u) => (
+              <option key={u.value} value={u.value}>
+                {u.label}
+              </option>
+            ))}
+          </select>
         </div>
         {Number.isInteger(everyNumber) && everyNumber >= 1 ? (
           <p className="text-sm text-muted">{describeSchedule({ frequency, every: everyNumber })}</p>

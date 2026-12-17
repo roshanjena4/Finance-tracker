@@ -7,9 +7,9 @@ import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
 import { ErrorState } from '@/components/common/ErrorState';
 import { BottomSheet, ConfirmDialog } from '@/components/common/Overlay';
-import { SectionHeader } from '@/components/common/SectionHeader';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
+import { Accordion, Card } from '@/components/common/Surface';
 import { RecoveryKeyInput } from '@/components/security/RecoveryKeyInput';
 import type { BackupHistoryRecord, BackupSummary } from '@/services/backup-service';
 import { dayjsFormat } from './backup-format';
@@ -49,6 +49,12 @@ export function BackupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
+
+  // The latest successful backup, for the line at the top of the Backup card.
+  const lastBackup =
+    data.status === 'ready'
+      ? data.data.history.find((h) => h.kind === 'backup' && h.status !== 'failed')
+      : undefined;
 
   const message = (e: unknown, fallback: string) =>
     e instanceof Error && e.name === 'BackupError' ? e.message : fallback;
@@ -113,20 +119,20 @@ export function BackupScreen() {
   };
 
   return (
-    <div className="grid gap-8 pb-8">
+    <div className="grid gap-4 pb-8">
       {error ? (
         <Banner tone="error" live>
           {error}
         </Banner>
       ) : null}
 
-      <section aria-labelledby="bk-make" className="grid gap-3">
-        <SectionHeader title="Make a backup" id="bk-make" />
-        <p className="text-sm text-ink-2">
-          Everything goes into one encrypted file: accounts, transactions, cards, investments, budgets,
-          recurring rules, reminders, settings and attachments. Android's Save screen opens so you can pick
-          where it goes: Downloads, a folder on the phone, Google Drive or a USB drive. On this phone it
-          restores straight away; on a new phone it needs your recovery key.
+      <Card title="Backup" labelledBy="bk-make">
+        <p className="text-sm text-ink-2" aria-live="polite">
+          {data.status === 'ready'
+            ? lastBackup
+              ? `Last backup: ${dayjsFormat(lastBackup.createdAt)}${lastBackup.transactionCount !== null ? ` · ${String(lastBackup.transactionCount)} ${lastBackup.transactionCount === 1 ? 'transaction' : 'transactions'}` : ''}`
+              : 'No backup made on this phone yet'
+            : ' '}
         </p>
         <Button
           icon={<DatabaseBackup className="size-4" aria-hidden="true" />}
@@ -137,14 +143,10 @@ export function BackupScreen() {
         >
           Make a backup
         </Button>
-      </section>
+        <p className="text-sm text-muted">Encrypted file saved to the folder or Drive you choose.</p>
+      </Card>
 
-      <section aria-labelledby="bk-restore" className="grid gap-3">
-        <SectionHeader title="Restore from a backup" id="bk-restore" />
-        <p className="text-sm text-ink-2">
-          Restoring replaces all data on this phone with the backup’s. A safety copy of your current data is
-          kept first, so you can undo it. Your PIN and recovery key stay the same.
-        </p>
+      <Card title="Restore" labelledBy="bk-restore">
         <input
           ref={input}
           type="file"
@@ -170,13 +172,15 @@ export function BackupScreen() {
           disabled={step.kind === 'restoring'}
           onClick={() => input.current?.click()}
         >
-          Choose a backup file
+          Choose backup file
         </Button>
+        <p className="text-sm text-muted">A safety copy of your current data is kept first.</p>
         {step.kind === 'ready' || step.kind === 'confirm' ? (
-          <div className="grid gap-3 rounded-card bg-paper-2 p-4 ring-1 ring-rule">
+          <div className="grid gap-3 rounded-inner bg-paper-3 p-4">
             <p className="font-medium">Backup from {dayjsFormat(step.summary.createdAt)}</p>
             <p className="text-sm text-ink-2">
-              It holds {describe(step.summary)}. It was checked and is complete.
+              It holds {describe(step.summary)}. It was checked and is complete. Restoring replaces all data
+              on this phone; your PIN and recovery key stay the same.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -212,25 +216,21 @@ export function BackupScreen() {
             Undo the last restore
           </Button>
         ) : null}
-      </section>
+      </Card>
 
-      <section aria-labelledby="bk-history" className="grid gap-1">
-        <SectionHeader title="History" id="bk-history" />
-        {data.status === 'loading' ? <SkeletonRows count={2} label="Loading history" /> : null}
-        {data.status === 'error' ? (
-          <ErrorState
-            title="History could not load"
-            message="Your data is safe. Try again."
-            onRetry={data.retry}
-          />
-        ) : null}
-        {data.status === 'ready' && data.data.history.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-muted">
-            <History className="size-4" aria-hidden="true" />
-            No backups made on this phone yet.
-          </p>
-        ) : null}
-        {data.status === 'ready' ? (
+      {data.status === 'error' ? (
+        <ErrorState
+          title="History could not load"
+          message="Your data is safe. Try again."
+          onRetry={data.retry}
+        />
+      ) : null}
+      {data.status === 'ready' && data.data.history.length > 0 ? (
+        <Accordion
+          icon={<History />}
+          title="Backup history"
+          summary={`${String(data.data.history.length)} ${data.data.history.length === 1 ? 'entry' : 'entries'}`}
+        >
           <ul className="divide-y divide-rule">
             {data.data.history.map((h) => (
               <li key={h.id} className="flex min-h-[var(--row-2)] items-center justify-between gap-3 py-2">
@@ -246,8 +246,8 @@ export function BackupScreen() {
               </li>
             ))}
           </ul>
-        ) : null}
-      </section>
+        </Accordion>
+      ) : null}
 
       <BottomSheet
         open={step.kind === 'needs-key'}

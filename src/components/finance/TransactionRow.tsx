@@ -45,19 +45,27 @@ export function TransactionRow({
       ) : (
         <CategoryGlyph icon={t.categoryIcon} color={t.categoryColor} />
       )}
+      {/* Two lines each at most, wrapping instead of cutting off on narrow phones. */}
       <span className="min-w-0">
-        <span className="block truncate font-medium">{title}</span>
-        <span className="flex items-center gap-1 text-sm text-muted">
-          <span className="truncate">{showDate ? `${formatDate(t.date)}, ${meta}` : meta}</span>
+        <span className="line-clamp-2 font-medium break-words">{title}</span>
+        <span className="flex items-start gap-1 text-sm text-muted">
+          <span className="line-clamp-2 break-words">{meta}</span>
           {t.attachmentCount > 0 ? (
-            <Paperclip className="size-3.5 shrink-0" aria-label="Has attachments" />
+            <Paperclip className="mt-0.5 size-3.5 shrink-0" aria-label="Has attachments" />
           ) : null}
         </span>
       </span>
-      <span className="grid justify-items-end">
+      <span className="grid justify-items-end gap-0.5 text-right">
         <AmountText value={t.amount} kind={amountKindOf(t)} />
-        {t.type === 'shared_expense' || t.type === 'refund' ? (
-          <span className="text-xs text-muted">{TYPE_LABEL[t.type]}</span>
+        {showDate || t.type === 'shared_expense' || t.type === 'refund' ? (
+          <span className="text-xs text-muted">
+            {[
+              showDate ? formatDate(t.date) : null,
+              t.type === 'shared_expense' || t.type === 'refund' ? TYPE_LABEL[t.type] : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
         ) : null}
       </span>
     </Link>

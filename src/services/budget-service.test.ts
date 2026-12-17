@@ -118,6 +118,33 @@ describe('BudgetService', () => {
     ]);
   });
 
+  it('counts unbudgeted spend: what no category budget covers, the overall cap aside', async () => {
+    const { f, budgets, expense } = await setup();
+    const groceries = await f.categories.create({
+      kind: 'expense',
+      parentId: f.ids.food,
+      name: 'Groceries',
+      icon: 'shopping-cart',
+      color: 'cat-2',
+    });
+    await expense('2026-12-03', 10_000); // Food & Dining itself
+    await expense('2026-12-04', 25_000, groceries); // covered through its budgeted subcategory only
+    await expense('2026-12-05', 7_000, f.ids.transport);
+    expect((await budgets.overview(M)).unbudgetedSpent).toBe(42_000);
+    await budgets.saveMonth(M, {
+      overall: { amount: 1_000_000, warningPercent: 80 },
+      categories: [{ categoryId: groceries, amount: 30_000, warningPercent: 80 }],
+    });
+    // Groceries is budgeted; Food & Dining's own spending and Transportation are not.
+    expect((await budgets.overview(M)).unbudgetedSpent).toBe(17_000);
+    await budgets.saveMonth(M, {
+      overall: null,
+      categories: [{ categoryId: f.ids.food, amount: 100_000, warningPercent: 80 }],
+    });
+    // A parent's budget covers its subcategories too.
+    expect((await budgets.overview(M)).unbudgetedSpent).toBe(7_000);
+  });
+
   it('starts every month empty and copies only when asked, without saving', async () => {
     const { f, budgets } = await setup();
     await budgets.saveMonth('2026-11', {

@@ -2,16 +2,16 @@ import { render, screen } from '@testing-library/react';
 import { AmountText } from './AmountText';
 
 describe('AmountText', () => {
-  it('shows income in the income colour without a plus sign, but still speaks it as plus', () => {
+  it('shows income in green with a plus sign and speaks it in words', () => {
     const { container } = render(<AmountText value={4000000} kind="income" />);
-    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('₹40,000.00');
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('+₹40,000.00');
     expect(container.firstElementChild).toHaveClass('text-income');
     expect(screen.getByText('plus 40,000 rupees')).toBeInTheDocument();
   });
 
-  it('shows an expense in the expense colour without a minus sign, but still speaks it as minus', () => {
+  it('shows an expense in red with a true minus sign, even when given a positive magnitude', () => {
     const { container } = render(<AmountText value={50000} kind="expense" />);
-    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('₹500.00');
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('\u2212₹500.00');
     expect(container.firstElementChild).toHaveClass('text-expense');
     expect(screen.getByText('minus 500 rupees')).toBeInTheDocument();
   });

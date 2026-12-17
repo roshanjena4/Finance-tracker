@@ -1,6 +1,5 @@
-import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { AmountText } from '@/components/common/AmountText';
@@ -10,6 +9,8 @@ import { Button } from '@/components/common/Button';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ConfirmDialog } from '@/components/common/Overlay';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
+import { Card, cardClass } from '@/components/common/Surface';
+import { useScreenHeader, type HeaderMenuItem } from '@/components/layout/screen-chrome';
 import { useSnackbar } from '@/components/common/snackbar-context';
 import { ACCOUNT_TYPE_LABEL } from '@/components/finance/labels';
 import { formatINR } from '@/domain/money/money';
@@ -31,6 +32,31 @@ export function AccountDetailScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const navigate = useNavigate();
+
+  // The header names the account; Edit and Archive live under its ⋮ menu.
+  const a0 = account.status === 'ready' ? account.data : null;
+  const menu = useMemo<HeaderMenuItem[] | undefined>(
+    () =>
+      a0
+        ? [
+            {
+              label: 'Edit',
+              onSelect: () => {
+                void navigate(`/accounts/${String(a0.id)}/edit`);
+              },
+            },
+            {
+              label: a0.isActive ? 'Archive' : 'Restore',
+              onSelect: () => {
+                setConfirm(true);
+              },
+            },
+          ]
+        : undefined,
+    [a0, navigate],
+  );
+  useScreenHeader({ title: a0?.name, menu });
 
   if (account.status === 'loading') return <SkeletonRows count={4} label="Loading the account" />;
   if (account.status === 'error')
@@ -46,26 +72,35 @@ export function AccountDetailScreen() {
 
   const rows: [string, string][] = [['Type', ACCOUNT_TYPE_LABEL[a.accountType]]];
   if (a.bankName) rows.unshift(['Bank', a.bankName]);
-  rows.push(['Opening balance', `${formatINR(a.openingBalance)} on ${formatDate(a.openingDate)}`]);
 
   return (
     <div className="grid gap-6 pb-8">
-      <header className="grid gap-1 pt-2">
-        <p className="text-sm text-muted">Balance</p>
-        <AmountText value={a.balance} size="figure" />
+      <section aria-label="Balance" className={`${cardClass} grid gap-2 p-4`}>
+        <p className="text-sm text-muted">Current balance</p>
+        <AmountText value={a.balance} size="hero" />
         {blocked.status === 'ready' && blocked.data > 0 ? (
-          <p className="text-sm text-owed">
+          <p className="text-sm text-owed-text">
             {formatINR(blocked.data)} of it is blocked for an IPO and can’t be spent.
           </p>
         ) : null}
-        {!a.isActive ? <Badge tone="neutral">Archived</Badge> : null}
-      </header>
+        {!a.isActive ? (
+          <span>
+            <Badge tone="neutral">Archived</Badge>
+          </span>
+        ) : null}
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-rule pt-2 text-sm text-ink-2">
+          <span>Opening balance</span>
+          <span className="num">
+            {formatINR(a.openingBalance)} · {formatDate(a.openingDate)}
+          </span>
+        </p>
+      </section>
       {error ? (
         <Banner tone="error" live>
           {error}
         </Banner>
       ) : null}
-      <dl className="divide-y divide-rule">
+      <dl className={`${cardClass} divide-y divide-rule px-4`}>
         {rows.map(([term, value]) => (
           <div key={term} className="flex min-h-[var(--row-1)] items-center justify-between gap-4 py-2">
             <dt className="text-ink-2">{term}</dt>
@@ -91,41 +126,14 @@ export function AccountDetailScreen() {
         ) : null}
       </dl>
       {a.notes ? <p className="whitespace-pre-wrap text-ink-2">{a.notes}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <Link
-          to={`/accounts/${String(a.id)}/edit`}
-          className="inline-flex min-h-[var(--control-h-compact)] items-center gap-2 rounded-pill bg-paper-3 px-4 text-sm font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          <Pencil className="size-4" aria-hidden="true" />
-          Edit
-        </Link>
-        <Button
-          variant="secondary"
-          size="compact"
-          icon={
-            a.isActive ? (
-              <Archive className="size-4" aria-hidden="true" />
-            ) : (
-              <ArchiveRestore className="size-4" aria-hidden="true" />
-            )
-          }
-          onClick={() => {
-            setConfirm(true);
-          }}
-        >
-          {a.isActive ? 'Archive' : 'Restore'}
-        </Button>
-      </div>
-      <section aria-labelledby="history-heading" className="grid gap-2">
-        <h2 id="history-heading" className="text-md">
-          History
-        </h2>
+      <Card title="History">
         <TransactionList
+          embedded
           filter={{ accountId: a.id }}
           emptyTitle="No transactions yet"
           emptyText="Transactions on this account appear here."
         />
-      </section>
+      </Card>
       <ConfirmDialog
         open={confirm}
         title={a.isActive ? 'Archive this account?' : 'Restore this account?'}

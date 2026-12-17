@@ -10,7 +10,9 @@ import { IconButton } from '@/components/common/IconButton';
 import { BottomSheet, ConfirmDialog } from '@/components/common/Overlay';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
+import { cardClass } from '@/components/common/Surface';
 import { Tabs } from '@/components/common/Tabs';
+import { AddFab } from '@/components/layout/AddFab';
 import { CATEGORY_ICON_COMPONENTS } from '@/components/finance/category-icon';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
 import { PickerField } from '@/components/forms/PickerField';
@@ -93,14 +95,17 @@ export function CategoriesScreen() {
   );
 
   return (
-    <div className="grid gap-4 pb-8">
+    <div className="grid gap-4 pb-24">
       <Tabs label="Category kind" options={KIND_TABS} value={kind} onChange={setKind} />
       {error ? (
         <Banner tone="error" live>
           {error}
         </Banner>
       ) : null}
-      <ul className="divide-y divide-rule">
+      <ul
+        className={cn(cardClass, 'divide-y divide-rule px-4 py-1')}
+        aria-label={`${kind === 'expense' ? 'Expense' : 'Income'} categories`}
+      >
         {nodes.map((node: CategoryNode) => (
           <li key={node.id}>
             {row(node)}
@@ -110,16 +115,12 @@ export function CategoriesScreen() {
           </li>
         ))}
       </ul>
-      <Button
-        variant="secondary"
-        className="justify-self-start"
-        icon={<Plus className="size-4" aria-hidden="true" />}
+      <AddFab
+        label="Add a category"
         onClick={() => {
           setEditing({ mode: 'new', kind, parentId: null });
         }}
-      >
-        Add category
-      </Button>
+      />
 
       <BottomSheet
         open={actionsFor !== null}

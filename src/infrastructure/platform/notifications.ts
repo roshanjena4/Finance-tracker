@@ -7,12 +7,18 @@ export interface ScheduledNotification {
   date: string;
   title: string;
   body: string;
+  /** The app screen a tap opens. */
+  to: string;
 }
 
-/**
- * Local notifications on the device. Text passed here must already be generic: no amounts, names
- * or accounts (MASTER_REQUIREMENTS §18).
- */
+/** A notification shown at once. */
+export interface ImmediateNotification {
+  title: string;
+  body: string;
+  to: string;
+}
+
+/** Local notifications on the device. A tap opens the screen in `to` (see onTap). */
 export interface NotificationPort {
   permission(): Promise<NotificationPermission>;
   /** Asks Android for permission (Android 13+ shows the system prompt). */
@@ -20,7 +26,9 @@ export interface NotificationPort {
   /** Replaces every scheduled notification with these. Dates already past 9:00 today are skipped. */
   replaceScheduled(list: readonly ScheduledNotification[]): Promise<void>;
   /** Shows a notification now. */
-  showNow(n: { title: string; body: string }): Promise<void>;
+  showNow(n: ImmediateNotification): Promise<void>;
+  /** Calls `open` with the screen of each notification the person taps. Returns an unsubscribe. */
+  onTap(open: (to: string) => void): () => void;
 }
 
 const HOUR = 9;
@@ -36,7 +44,7 @@ export function notificationTime(date: string): Date {
 export class MemoryNotifications implements NotificationPort {
   state: NotificationPermission = 'prompt';
   scheduled: ScheduledNotification[] = [];
-  shown: { title: string; body: string }[] = [];
+  shown: ImmediateNotification[] = [];
 
   permission(): Promise<NotificationPermission> {
     return Promise.resolve(this.state);
@@ -49,9 +57,20 @@ export class MemoryNotifications implements NotificationPort {
     this.scheduled = [...list];
     return Promise.resolve();
   }
-  showNow(n: { title: string; body: string }): Promise<void> {
+  showNow(n: ImmediateNotification): Promise<void> {
     this.shown.push(n);
     return Promise.resolve();
+  }
+  /** Tests call this to act as if a notification was tapped. */
+  tap(to: string): void {
+    for (const open of this.tapListeners) open(to);
+  }
+  private tapListeners = new Set<(to: string) => void>();
+  onTap(open: (to: string) => void): () => void {
+    this.tapListeners.add(open);
+    return () => {
+      this.tapListeners.delete(open);
+    };
   }
 }
 
@@ -84,6 +103,7 @@ export class CapacitorNotifications implements NotificationPort {
         id: i + 1,
         title: n.title,
         body: n.body,
+        extra: { to: n.to },
         // Inexact: never sends the person to the "Alarms & reminders" settings screen.
         schedule: { at: n.at, allowWhileIdle: true },
         isExactNotification: false,
@@ -91,12 +111,24 @@ export class CapacitorNotifications implements NotificationPort {
     });
   }
 
-  async showNow(n: { title: string; body: string }): Promise<void> {
+  async showNow(n: ImmediateNotification): Promise<void> {
     if ((await this.permission()) !== 'granted') return;
     const id = this.nextImmediateId;
     this.nextImmediateId = id >= 1_000_000 ? SCHEDULED_MAX_ID + 1 : id + 1;
     await LocalNotifications.schedule({
-      notifications: [{ id, title: n.title, body: n.body, isExactNotification: false }],
+      notifications: [{ id, title: n.title, body: n.body, extra: { to: n.to }, isExactNotification: false }],
     });
+  }
+
+  onTap(open: (to: string) => void): () => void {
+    const handle = LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+      const extra: unknown = event.notification.extra;
+      const to = typeof extra === 'object' && extra !== null && 'to' in extra ? extra.to : null;
+      // Only the app's own screens: a path, never a full address.
+      if (typeof to === 'string' && to.startsWith('/') && !to.startsWith('//')) open(to);
+    });
+    return () => {
+      void handle.then((h) => h.remove());
+    };
   }
 }

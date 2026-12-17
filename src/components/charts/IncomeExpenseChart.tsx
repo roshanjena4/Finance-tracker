@@ -20,11 +20,11 @@ function TooltipBox({ active, payload }: { active?: boolean; payload?: { payload
     <div className="rounded-inner bg-paper-2 px-3 py-2 text-sm shadow-[var(--shadow-raised)] ring-1 ring-rule">
       <p className="font-medium">{long(p.month)}</p>
       <p className="flex items-center gap-2 tabular-nums">
-        <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-chart-income" />
+        <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-income" />
         Income {formatINRInline(p.income)}
       </p>
       <p className="flex items-center gap-2 tabular-nums">
-        <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-chart-expense" />
+        <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-expense" />
         Expenses {formatINRInline(p.expenses)}
       </p>
       <p className="text-muted tabular-nums">Savings {formatINRInline(p.savings)}</p>
@@ -32,20 +32,27 @@ function TooltipBox({ active, payload }: { active?: boolean; payload?: { payload
   );
 }
 
-/** Income against expenses per month: two thin bars per month from one zero baseline, one axis. */
+/**
+ * Income against expenses per month: two thin bars per month from one zero baseline, one axis.
+ * Income is green and expenses red (owner's decision, December 2026: colour carries the meaning);
+ * the legend, tooltip and table name them too, so nothing depends on colour alone.
+ */
 export function IncomeExpenseChart({
   data,
   title = 'Income and expenses',
+  className,
 }: {
   data: MonthFigures[];
   title?: string;
+  className?: string;
 }) {
   return (
     <ChartFrame
       title={title}
+      className={className}
       legend={[
-        { label: 'Income', swatch: 'bg-chart-income' },
-        { label: 'Expenses', swatch: 'bg-chart-expense' },
+        { label: 'Income', swatch: 'bg-income' },
+        { label: 'Expenses', swatch: 'bg-expense' },
       ]}
       table={
         <FiguresTable
@@ -92,14 +99,14 @@ export function IncomeExpenseChart({
               <Tooltip content={<TooltipBox />} cursor={{ fill: 'var(--color-paper-3)' }} />
               <Bar
                 dataKey="income"
-                fill="var(--color-chart-income)"
+                fill="var(--color-income)"
                 maxBarSize={24}
                 radius={[4, 4, 0, 0]}
                 isAnimationActive={false}
               />
               <Bar
                 dataKey="expenses"
-                fill="var(--color-chart-expense)"
+                fill="var(--color-expense)"
                 maxBarSize={24}
                 radius={[4, 4, 0, 0]}
                 isAnimationActive={false}

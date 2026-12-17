@@ -1,58 +1,80 @@
 import dayjs from 'dayjs';
-import { useSearchParams } from 'react-router';
+import { CalendarDays, PiggyBank, Plus, TrendingDown, TrendingUp } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '@/app/data/use-load';
-import { AmountText } from '@/components/common/AmountText';
+import { Badge } from '@/components/common/Badge';
 import { ErrorState } from '@/components/common/ErrorState';
-import { SectionHeader } from '@/components/common/SectionHeader';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
-import { BreakdownBars } from '@/components/charts/BreakdownBars';
+import { Card, StatCard, StatGrid, cardClass } from '@/components/common/Surface';
+import { BreakdownBars, type BreakdownRow } from '@/components/charts/BreakdownBars';
 import { IncomeExpenseChart } from '@/components/charts/IncomeExpenseChart';
 import { BudgetMeter } from '@/components/finance/BudgetMeter';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
-import { addMonths, monthName, monthOf, monthRange } from '@/domain/budgets/budget';
-import { formatDate, todayLocal } from '@/utils/dates';
+import { monthName, monthOf } from '@/domain/budgets/budget';
+import type { AnalyticsRange, Breakdown } from '@/services/report-service';
+import { cn } from '@/utils/cn';
+import { todayLocal } from '@/utils/dates';
+import { StatAmount } from './report-ui';
 
 const RANGES = [
-  { value: '1', label: 'This month' },
-  { value: '3', label: '3 months' },
-  { value: '6', label: '6 months' },
-  { value: '12', label: '12 months' },
+  { value: '1', label: '1M' },
+  { value: '3', label: '3M' },
+  { value: '6', label: '6M' },
+  { value: '12', label: '1Y' },
 ] as const;
-type Range = (typeof RANGES)[number]['value'];
+type RangeValue = (typeof RANGES)[number]['value'];
+
+const BY = [
+  { value: 'category', label: 'Category' },
+  { value: 'account', label: 'Account' },
+  { value: 'method', label: 'Method' },
+] as const;
+type By = (typeof BY)[number]['value'];
+
+/** "1 Jul – 17 Dec 2026", or with both years when the range crosses one. */
+function rangeText(from: string, to: string): string {
+  const a = dayjs(from);
+  const b = dayjs(to);
+  return a.year() === b.year()
+    ? `${a.format('D MMM')} – ${b.format('D MMM YYYY')}`
+    : `${a.format('D MMM YYYY')} – ${b.format('D MMM YYYY')}`;
+}
+
+function breakdownRows(b: Breakdown, by: By): BreakdownRow[] {
+  if (by === 'category')
+    return b.expenseCategories.map((c) => ({
+      key: String(c.categoryId),
+      label: c.name,
+      icon: <CategoryGlyph icon={c.icon} color={c.color} />,
+      amount: c.amount,
+      share: c.share,
+    }));
+  const list = by === 'account' ? b.byAccount : b.byMethod;
+  return list.map((n) => ({ key: String(n.id), label: n.name, amount: n.amount, share: n.share }));
+}
 
 /** Expense analytics (MASTER_REQUIREMENTS §15). */
 export function AnalyticsScreen() {
   const [params, setParams] = useSearchParams();
   const today = todayLocal();
   const month = monthOf(today);
-  const range: Range = RANGES.find((r) => r.value === params.get('range'))?.value ?? '6';
-  const months = Number(range);
-  const from = monthRange(addMonths(month, -(months - 1))).from;
-  const to = today;
-  const data = useLoad(
-    async (s) => ({
-      breakdown: await s.reports.breakdown(from, to),
-      summary: await s.reports.summary(from, to),
-      trend: await s.reports.trend(month, Math.max(months, 6)),
-      budgets: await s.budgets.overview(month),
-    }),
-    [from, to, month, months],
-  );
+  const rangeValue: RangeValue = RANGES.find((r) => r.value === params.get('range'))?.value ?? '6';
+  const range = Number(rangeValue) as AnalyticsRange;
+  const [by, setBy] = useState<By>('category');
+  const data = useLoad((s) => s.reports.analytics(range, today), [range, today]);
 
   return (
-    <div className="grid gap-6 pb-8">
+    <div className="grid gap-4 pb-8">
       <SegmentedControl
         label="Period"
         options={RANGES}
-        value={range}
+        value={rangeValue}
         onChange={(v) => {
           setParams({ range: v }, { replace: true });
         }}
       />
-      <p className="text-sm text-muted">
-        {formatDate(from)} to {formatDate(to)}
-      </p>
       {data.status === 'loading' ? <SkeletonRows count={6} label="Loading analytics" /> : null}
       {data.status === 'error' ? (
         <ErrorState
@@ -63,99 +85,116 @@ export function AnalyticsScreen() {
       ) : null}
       {data.status === 'ready'
         ? (() => {
-            const { breakdown: b, summary: s, trend, budgets } = data.data;
-            const subcategories = b.expenseCategories
-              .flatMap((c) => c.children.map((child) => ({ ...child, parent: c.name })))
-              .sort((x, y) => y.amount - x.amount);
-            const budgetLines = [...(budgets.overall ? [budgets.overall] : []), ...budgets.categories];
+            const a = data.data;
+            const s = a.summary;
+            const rows = breakdownRows(a.breakdown, by);
+            const budgetLines = [...(a.budgets.overall ? [a.budgets.overall] : []), ...a.budgets.categories];
             return (
               <>
-                <section aria-labelledby="an-io" className="grid gap-1">
-                  <SectionHeader title="Income versus expenses" id="an-io" />
-                  <div className="flex items-center justify-between border-b border-rule py-2">
-                    <span className="text-ink-2">Income</span>
-                    <AmountText value={s.income} kind="income" />
+                <section aria-labelledby="an-io" className="grid gap-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <h2 id="an-io" className="text-md">
+                      Income vs. expenses
+                    </h2>
+                    <span className="text-sm text-muted">{rangeText(a.from, a.to)}</span>
                   </div>
-                  <div className="flex items-center justify-between border-b border-rule py-2">
-                    <span className="text-ink-2">Expenses</span>
-                    <AmountText value={s.expenses} kind="expense" />
-                  </div>
-                  <div className="flex items-center justify-between py-2">
-                    <span className="font-medium">
-                      Savings{s.savingsPercent === null ? '' : `, ${String(s.savingsPercent)}% of income`}
-                    </span>
-                    <AmountText value={s.savings} />
-                  </div>
+                  <StatGrid label="Totals for the period">
+                    <StatCard
+                      icon={<TrendingUp />}
+                      label="Total income"
+                      tone="income"
+                      footer={<Badge tone="income">Total</Badge>}
+                    >
+                      <StatAmount value={s.income} kind="income" />
+                    </StatCard>
+                    <StatCard
+                      icon={<TrendingDown />}
+                      label="Total expenses"
+                      tone="expense"
+                      footer={<Badge tone="error">Total spent</Badge>}
+                    >
+                      <StatAmount value={s.expenses} kind="expense" />
+                    </StatCard>
+                    <StatCard
+                      icon={<PiggyBank />}
+                      label="Net savings"
+                      tone={s.savings >= 0 ? 'income' : 'expense'}
+                      footer={
+                        s.savingsPercent === null ? (
+                          <span className="text-sm text-muted">No income</span>
+                        ) : (
+                          <Badge tone={s.savingsPercent >= 0 ? 'done' : 'error'}>
+                            {s.savingsPercent}% of income
+                          </Badge>
+                        )
+                      }
+                    >
+                      <StatAmount value={s.savings} />
+                    </StatCard>
+                    <StatCard
+                      icon={<CalendarDays />}
+                      label="Avg. monthly spend"
+                      tone="neutral"
+                      footer={<Badge tone="neutral">Per month</Badge>}
+                    >
+                      <StatAmount value={a.averageMonthlySpend} />
+                    </StatCard>
+                  </StatGrid>
                 </section>
 
-                <IncomeExpenseChart data={trend} title="Monthly trend" />
+                <IncomeExpenseChart data={a.trend} title="Monthly trend" className={cn(cardClass, 'p-4')} />
 
-                <section aria-labelledby="an-cat" className="grid gap-3">
-                  <SectionHeader title="Highest spending categories" id="an-cat" />
-                  {b.expenseCategories.length === 0 ? (
+                <Card title="Spending breakdown">
+                  <SegmentedControl
+                    label="Break spending down by"
+                    options={BY}
+                    value={by}
+                    onChange={(v) => {
+                      setBy(v);
+                    }}
+                  />
+                  {rows.length === 0 ? (
                     <p className="text-sm text-muted">No spending in this period.</p>
                   ) : (
                     <BreakdownBars
-                      label="Spending by category"
-                      rows={b.expenseCategories.map((c) => ({
-                        key: String(c.categoryId),
-                        label: c.name,
-                        icon: <CategoryGlyph icon={c.icon} color={c.color} />,
-                        amount: c.amount,
-                      }))}
+                      label={`Spending by ${by === 'method' ? 'payment method' : by}`}
+                      tone="expense"
+                      rows={rows}
                     />
                   )}
-                </section>
+                </Card>
 
-                {subcategories.length > 0 ? (
-                  <section aria-labelledby="an-sub" className="grid gap-3">
-                    <SectionHeader title="Subcategories" id="an-sub" />
-                    <BreakdownBars
-                      label="Spending by subcategory"
-                      rows={subcategories.map((c) => ({
-                        key: String(c.categoryId),
-                        label: c.name,
-                        detail: c.parent,
-                        amount: c.amount,
-                      }))}
-                    />
-                  </section>
-                ) : null}
-
-                {b.byAccount.length > 0 ? (
-                  <section aria-labelledby="an-acc" className="grid gap-3">
-                    <SectionHeader title="By account or card" id="an-acc" />
-                    <BreakdownBars
-                      label="Spending by account"
-                      rows={b.byAccount.map((a) => ({ key: String(a.id), label: a.name, amount: a.amount }))}
-                    />
-                  </section>
-                ) : null}
-
-                {b.byMethod.length > 0 ? (
-                  <section aria-labelledby="an-method" className="grid gap-3">
-                    <SectionHeader title="By payment method" id="an-method" />
-                    <BreakdownBars
-                      label="Spending by payment method"
-                      rows={b.byMethod.map((m) => ({ key: String(m.id), label: m.name, amount: m.amount }))}
-                    />
-                  </section>
-                ) : null}
-
-                <section aria-labelledby="an-budget" className="grid gap-3">
-                  <SectionHeader title={`Budget versus actual, ${monthName(month)}`} id="an-budget" />
+                <Card title={`Budget vs. actual, ${monthName(month)}`}>
                   {budgetLines.length === 0 ? (
-                    <p className="text-sm text-muted">No budget set for {monthName(month)}.</p>
+                    <div className="grid justify-items-center gap-3 py-2 text-center">
+                      <p className="text-sm text-muted">No budget set for {monthName(month)}.</p>
+                      <Link
+                        to={`/reports/budgets/edit?month=${month}`}
+                        className="inline-flex min-h-[var(--control-h)] items-center gap-2 rounded-pill bg-accent-tint px-5 font-semibold text-accent-text hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      >
+                        <Plus className="size-4" aria-hidden="true" />
+                        Set monthly budget
+                      </Link>
+                    </div>
                   ) : (
-                    budgetLines.map((l) => (
-                      <div key={l.budgetId} className="grid gap-1">
-                        <span>{l.name}</span>
-                        <BudgetMeter status={l.status} label={l.name} />
-                      </div>
-                    ))
+                    <div className="grid gap-3">
+                      {budgetLines.map((l) => (
+                        <div key={l.budgetId} className="grid gap-1">
+                          <span>{l.name}</span>
+                          <BudgetMeter status={l.status} label={l.name} />
+                        </div>
+                      ))}
+                      <Link
+                        to={`/reports/budgets?month=${month}`}
+                        className="justify-self-start text-sm font-semibold text-accent-text underline-offset-4 hover:underline"
+                      >
+                        Open budgets
+                      </Link>
+                    </div>
                   )}
-                </section>
-                <p className="text-sm text-muted">
+                </Card>
+
+                <p className="text-center text-sm text-muted">
                   Updated {dayjs().format('D MMM, HH:mm')}. Spending is what you bore; transfers, card bill
                   payments and money moved into investments are not spending.
                 </p>

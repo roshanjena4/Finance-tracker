@@ -64,6 +64,8 @@ export interface CategoryLine {
   color: CategoryColor;
   /** Includes its subcategories. */
   amount: number;
+  /** Whole percent of the list's total (see withShares). */
+  share: number;
   children: { categoryId: number; name: string; amount: number }[];
 }
 
@@ -71,6 +73,69 @@ export interface NamedAmount {
   id: number;
   name: string;
   amount: number;
+  /** Whole percent of the list's total (see withShares). */
+  share: number;
+}
+
+/**
+ * Adds each row's share of the list total, as a whole percent (rounded). The total counts positive
+ * amounts only, so a net refund in one row never pushes another row past 100%.
+ */
+export function withShares<T extends { amount: number }>(rows: T[]): (T & { share: number })[] {
+  const total = rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0);
+  return rows.map((r) => ({
+    ...r,
+    share: total > 0 ? Math.round((Math.max(0, r.amount) * 100) / total) : 0,
+  }));
+}
+
+/** The Analytics periods: this month, or the last 3, 6 or 12 months including this one. */
+export type AnalyticsRange = 1 | 3 | 6 | 12;
+
+export interface AnalyticsReport {
+  range: AnalyticsRange;
+  from: string;
+  to: string;
+  summary: PeriodSummary;
+  /** Expenses divided by the number of months in the range (this month counts as one). */
+  averageMonthlySpend: number;
+  /** At least six months, so the trend chart always has a shape. */
+  trend: ({ month: BudgetMonth } & PeriodSummary)[];
+  breakdown: Breakdown;
+  /** This month's budgets, for the budget card. */
+  budgets: BudgetOverview;
+}
+
+/** A headline comparison figure and whether its change is good news. */
+export interface HeadlineChange {
+  key: 'income' | 'expenses' | 'savings' | 'net-worth';
+  label: string;
+  a: number;
+  b: number;
+  change: number;
+  /**
+   * True when the change is favourable: more income, savings or net worth, or less spending.
+   * Null when nothing changed.
+   */
+  favourable: boolean | null;
+}
+
+/** Debt ratio bands (liabilities ÷ assets): below 30% low, 30% to 60% moderate, above 60% high. */
+export type DebtLevel = 'low' | 'moderate' | 'high';
+const DEBT_LOW_BELOW_BPS = 3000;
+const DEBT_HIGH_ABOVE_BPS = 6000;
+
+export interface NetWorthOverview {
+  sheet: BalanceSheet;
+  /** Liabilities ÷ assets in basis points (6020 = 60.2%); null when there are no assets. */
+  debtRatioBps: number | null;
+  debtLevel: DebtLevel | null;
+}
+
+export function debtLevelOf(bps: number): DebtLevel {
+  if (bps < DEBT_LOW_BELOW_BPS) return 'low';
+  if (bps <= DEBT_HIGH_ABOVE_BPS) return 'moderate';
+  return 'high';
 }
 
 export interface PeriodSummary {
@@ -204,6 +269,8 @@ export interface MonthComparison {
   investments: CompareRow[];
   assets: CompareRow[];
   liabilities: CompareRow[];
+  /** Income, expenses, savings and net worth, with whether each change is good news. */
+  headline: HeadlineChange[];
 }
 
 const UPCOMING_DAYS = 30;
@@ -318,7 +385,8 @@ export class ReportService {
         };
       })
       .filter((l) => l.amount !== 0)
-      .sort((x, y) => y.amount - x.amount);
+      .sort((x, y) => y.amount - x.amount)
+      .map((l) => ({ ...l, share: 0 }));
   }
 
   /** Category, account and payment-method breakdowns for a period (§15). */
@@ -332,14 +400,38 @@ export class ReportService {
     const named = (map: Map<number, number>, names: Map<number, string>) =>
       [...map]
         .filter(([, amount]) => amount !== 0)
-        .map(([id, amount]) => ({ id, name: names.get(id) ?? 'Unknown', amount }))
+        .map(([id, amount]) => ({ id, name: names.get(id) ?? 'Unknown', amount, share: 0 }))
         .sort((x, y) => y.amount - x.amount);
     return {
-      expenseCategories: this.categoryLines(categories, spending, 'expense'),
-      incomeCategories: this.categoryLines(categories, income, 'income'),
-      byAccount: named(await reports.spendingBy('account', from, to), accounts),
-      byMethod: named(await reports.spendingBy('method', from, to), methods),
+      expenseCategories: withShares(this.categoryLines(categories, spending, 'expense')),
+      incomeCategories: withShares(this.categoryLines(categories, income, 'income')),
+      byAccount: withShares(named(await reports.spendingBy('account', from, to), accounts)),
+      byMethod: withShares(named(await reports.spendingBy('method', from, to), methods)),
     };
+  }
+
+  /** Analytics for a period ending today (§15): totals, average spend, trend and breakdowns. */
+  async analytics(range: AnalyticsRange, today: string): Promise<AnalyticsReport> {
+    const month = today.slice(0, 7);
+    const from = monthRange(addMonths(month, -(range - 1))).from;
+    const summary = await this.summary(from, today);
+    return {
+      range,
+      from,
+      to: today,
+      summary,
+      averageMonthlySpend: Math.round(summary.expenses / range),
+      trend: await this.trend(month, Math.max(range, 6)),
+      breakdown: await this.breakdown(from, today),
+      budgets: await this.budgets.overview(month),
+    };
+  }
+
+  /** Today's balance sheet with the debt ratio (§16). */
+  async netWorthOverview(today: string): Promise<NetWorthOverview> {
+    const sheet = await this.balanceSheet(today);
+    const debtRatioBps = sheet.assets > 0 ? Math.round((sheet.liabilities * 10000) / sheet.assets) : null;
+    return { sheet, debtRatioBps, debtLevel: debtRatioBps === null ? null : debtLevelOf(debtRatioBps) };
   }
 
   /** Income, expenses and savings for each of the `count` months ending with `last`. */
@@ -623,9 +715,27 @@ export class ReportService {
     addBudgets(ra.budgets, 'a');
     addBudgets(rb.budgets, 'b');
 
+    const headlineOf = (
+      key: HeadlineChange['key'],
+      label: string,
+      av: number,
+      bv: number,
+    ): HeadlineChange => {
+      const change = bv - av;
+      const better = key === 'expenses' ? change < 0 : change > 0;
+      return { key, label, a: av, b: bv, change, favourable: change === 0 ? null : better };
+    };
+    const headline = [
+      headlineOf('income', 'Income', ra.summary.income, rb.summary.income),
+      headlineOf('expenses', 'Expenses', ra.summary.expenses, rb.summary.expenses),
+      headlineOf('savings', 'Savings', ra.summary.savings, rb.summary.savings),
+      headlineOf('net-worth', 'Net worth', ra.sheet.netWorth, rb.sheet.netWorth),
+    ];
+
     return {
       a,
       b,
+      headline,
       summary: ordered(compareFigures(summaryOf(ra), summaryOf(rb), { keepZero: true }), [
         'income',
         'expenses',

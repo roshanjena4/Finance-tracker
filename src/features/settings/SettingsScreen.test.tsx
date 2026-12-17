@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router';
 import { THEME_STORAGE_KEY } from '@/services/theme-mode';
 import { makeStore } from '@/store/store';
-import { AppearanceScreen } from './AppearanceScreen';
+import { SettingsScreen } from './SettingsScreen';
 
-describe('AppearanceScreen', () => {
+describe('theme switch on the Settings list', () => {
   afterEach(() => {
     localStorage.clear();
     delete document.documentElement.dataset.mode;
@@ -15,7 +16,9 @@ describe('AppearanceScreen', () => {
     const store = makeStore();
     render(
       <Provider store={store}>
-        <AppearanceScreen />
+        <MemoryRouter>
+          <SettingsScreen />
+        </MemoryRouter>
       </Provider>,
     );
     expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
@@ -24,7 +27,7 @@ describe('AppearanceScreen', () => {
     expect(document.documentElement.dataset.mode).toBe('dark');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(store.getState().preferences.themeMode).toBe('dark');
-    expect(screen.getByText('Always dark, whatever your phone uses.')).toBeInTheDocument();
+    expect(screen.getByText('Always dark.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: 'System' }));
     expect(document.documentElement.dataset.mode).toBeUndefined();
@@ -34,7 +37,9 @@ describe('AppearanceScreen', () => {
   it('moves the choice with arrow keys', async () => {
     render(
       <Provider store={makeStore()}>
-        <AppearanceScreen />
+        <MemoryRouter>
+          <SettingsScreen />
+        </MemoryRouter>
       </Provider>,
     );
     screen.getByRole('radio', { name: 'System' }).focus();

@@ -1,22 +1,26 @@
-import { ChevronLeft, ChevronRight, PiggyBank } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PiggyBank, Plus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '@/app/data/use-load';
 import { AmountText } from '@/components/common/AmountText';
 import { Banner } from '@/components/common/Banner';
-import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { IconButton } from '@/components/common/IconButton';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
+import { Card, cardClass } from '@/components/common/Surface';
 import { BudgetMeter } from '@/components/finance/BudgetMeter';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
 import { addMonths, isBudgetMonth, monthName, monthOf } from '@/domain/budgets/budget';
+import { formatINRInline } from '@/domain/money/money';
+import { cn } from '@/utils/cn';
 import { todayLocal } from '@/utils/dates';
 
 const linkButton =
   'inline-flex min-h-[var(--control-h-compact)] items-center gap-1 rounded-pill px-3 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 const primaryLink =
-  'inline-flex min-h-[var(--control-h)] items-center justify-center rounded-pill bg-accent px-6 font-semibold text-accent-ink shadow-[var(--edge-lit)] hover:bg-accent-hi focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  'inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-pill bg-accent px-5 font-semibold text-accent-ink shadow-[var(--edge-lit)] hover:bg-accent-hi focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+const secondaryLink =
+  'inline-flex min-h-[var(--control-h)] items-center justify-center rounded-pill bg-paper-3 px-5 font-semibold text-ink hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** One month's budgets against actual spending (MASTER_REQUIREMENTS §9). */
 export function BudgetsScreen() {
@@ -78,33 +82,47 @@ export function BudgetsScreen() {
             );
             return (
               <>
-                <div className="flex items-baseline justify-between gap-4 border-b border-rule pb-3">
-                  <span className="text-sm text-muted">Spent in {monthName(month)}</span>
-                  <AmountText value={overview.spent} size="headline" />
+                <div className={cn(cardClass, 'grid gap-1 p-4')}>
+                  <span className="text-sm text-ink-2">Unbudgeted spend</span>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <AmountText value={overview.unbudgetedSpent} kind="expense" size="headline" />
+                    <span className="text-sm text-muted">{month === current ? 'spent so far' : 'spent'}</span>
+                  </span>
+                  <span className="text-sm text-muted">
+                    Of {formatINRInline(overview.spent)} spent in {monthName(month)}; spending no category
+                    budget covers.
+                  </span>
                 </div>
 
                 {!hasBudget ? (
-                  <EmptyState
-                    icon={<PiggyBank />}
-                    title={`No budget for ${monthName(month)}`}
-                    action={
-                      <div className="flex flex-wrap gap-2">
-                        {earlier ? (
-                          <Link to={`${editTo}&from=${earlier.month}`} className={primaryLink}>
-                            Start from {monthName(earlier.month)}
-                          </Link>
-                        ) : null}
-                        <Link to={editTo} className={earlier ? linkButton : primaryLink}>
-                          {earlier ? 'Start empty' : 'Set a budget'}
-                        </Link>
-                      </div>
-                    }
+                  <section
+                    aria-labelledby="budget-setup"
+                    className={cn(cardClass, 'grid justify-items-center gap-3 px-4 py-6 text-center')}
                   >
-                    <p>
-                      Budgets are set by you for each month. Nothing is carried over unless you choose to
-                      start from an earlier month.
+                    <span className="grid size-14 place-items-center rounded-pill bg-paper-3 text-ink-2">
+                      <PiggyBank className="size-7" aria-hidden="true" />
+                    </span>
+                    <h2 id="budget-setup" className="text-md">
+                      No budget for {monthName(month)}
+                    </h2>
+                    <p className="text-sm text-ink-2">Set monthly limits to track your spending.</p>
+                    <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+                      <Link to={editTo} className={primaryLink}>
+                        <Plus className="size-4" aria-hidden="true" />
+                        Create budget
+                      </Link>
+                      {earlier ? (
+                        <Link to={`${editTo}&from=${earlier.month}`} className={secondaryLink}>
+                          {earlier.month === addMonths(month, -1)
+                            ? 'Copy last month'
+                            : `Copy ${monthName(earlier.month)}`}
+                        </Link>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted">
+                      Nothing is carried over unless you choose to copy an earlier month.
                     </p>
-                  </EmptyState>
+                  </section>
                 ) : (
                   <>
                     {over.length > 0 ? (
@@ -115,14 +133,12 @@ export function BudgetsScreen() {
                       </Banner>
                     ) : null}
                     {overview.overall ? (
-                      <section aria-labelledby="budget-overall" className="grid gap-2">
-                        <SectionHeader title="All spending" id="budget-overall" />
+                      <Card title="All spending">
                         <BudgetMeter status={overview.overall.status} label="All spending" />
-                      </section>
+                      </Card>
                     ) : null}
                     {overview.categories.length > 0 ? (
-                      <section aria-labelledby="budget-categories" className="grid gap-1">
-                        <SectionHeader title="By category" id="budget-categories" />
+                      <Card title="By category">
                         <ul className="divide-y divide-rule">
                           {overview.categories.map((line) => (
                             <li key={line.budgetId} className="grid gap-2 py-3">
@@ -141,7 +157,7 @@ export function BudgetsScreen() {
                             </li>
                           ))}
                         </ul>
-                      </section>
+                      </Card>
                     ) : null}
                     <Link to={editTo} className={`${linkButton} justify-self-start`}>
                       Change budgets
@@ -150,18 +166,30 @@ export function BudgetsScreen() {
                 )}
 
                 {overview.unbudgeted.length > 0 ? (
-                  <section aria-labelledby="budget-unbudgeted" className="grid gap-1">
-                    <SectionHeader title="Spending without a budget" id="budget-unbudgeted" />
+                  <Card title="Unbudgeted categories">
                     <ul className="divide-y divide-rule">
                       {overview.unbudgeted.map((c) => (
-                        <li key={c.categoryId} className="flex min-h-[var(--row-1)] items-center gap-3 py-2">
+                        <li
+                          key={c.categoryId}
+                          className="grid min-h-[var(--row-2)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2"
+                        >
                           <CategoryGlyph icon={c.icon} color={c.color} />
-                          <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                          <AmountText value={c.spent} kind="balance" />
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{c.name}</span>
+                            <AmountText value={c.spent} kind="expense" />
+                          </span>
+                          <Link
+                            to={`${editTo}&category=${String(c.categoryId)}`}
+                            aria-label={`Set a limit for ${c.name}`}
+                            className="inline-flex min-h-[var(--control-h-compact)] items-center gap-1 rounded-pill px-3 text-sm font-semibold text-accent-text shadow-[inset_0_0_0_1px_var(--color-field-edge)] hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                          >
+                            <Plus className="size-4" aria-hidden="true" />
+                            Set limit
+                          </Link>
                         </li>
                       ))}
                     </ul>
-                  </section>
+                  </Card>
                 ) : null}
 
                 {months.filter((m) => m !== month).length > 0 ? (

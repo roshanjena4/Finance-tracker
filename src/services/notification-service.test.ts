@@ -62,7 +62,7 @@ describe('NotificationService', () => {
     expect(port.scheduled).toEqual([]);
   });
 
-  it('schedules card dues, recurring dates and reminders with generic text only', async () => {
+  it('schedules card dues, recurring entries and reminders in full, each opening its screen', async () => {
     const { f, reminders, notifications, port } = await setup();
     await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true });
     await reminders.create({
@@ -107,16 +107,13 @@ describe('NotificationService', () => {
       endDate: null,
     });
     await notifications.sync(TODAY);
-    expect(port.scheduled.map((n) => `${n.date} ${n.body}`)).toEqual([
-      '2026-12-20 You have a reminder today.',
-      '2026-12-25 A card payment is due in 3 days.',
-      '2026-12-28 A card payment is due today.',
-      '2027-01-01 A recurring entry is due today. Open the app to review it.',
-      '2027-02-01 A recurring entry is due today. Open the app to review it.',
+    expect(port.scheduled.map((n) => `${n.date} | ${n.title} | ${n.body} | ${n.to}`)).toEqual([
+      '2026-12-20 | Pay ₹12,000 society maintenance | Due today. | /settings/reminders/1',
+      `2026-12-25 | Example Card bill due in 3 days | ₹2,500.00 to pay by 28 Dec 2026. | /cards/${String(card)}`,
+      `2026-12-28 | Example Card bill due today | ₹2,500.00 to pay today. | /cards/${String(card)}`,
+      '2027-01-01 | Salary: ₹50,000.00 to review | Due today. Tap to confirm, edit or skip it. | /transactions/pending',
+      '2027-02-01 | Salary: ₹50,000.00 to review | Due today. Tap to confirm, edit or skip it. | /transactions/pending',
     ]);
-    // No amounts, names, accounts or the person's own reminder text ever reach a notification.
-    for (const n of port.scheduled)
-      expect(`${n.title} ${n.body}`).not.toMatch(/₹|Example|Salary|society|\d{4,}/);
   });
 
   it('notifies once when a budget reaches its warning level and once when exceeded', async () => {
@@ -141,8 +138,76 @@ describe('NotificationService', () => {
     await spend(20_000);
     await notifications.checkBudgets(TODAY);
     expect(port.shown).toEqual([
-      { title: 'Budget warning', body: 'A budget has reached its warning level.' },
-      { title: 'Budget exceeded', body: 'A budget has been exceeded this month.' },
+      {
+        title: 'Food & Dining budget at 90%',
+        body: '₹900.00 spent of ₹1,000.00; ₹100.00 left.',
+        to: '/reports/budgets',
+      },
+      {
+        title: 'Food & Dining budget exceeded',
+        body: '₹1,100.00 spent of ₹1,000.00, over by ₹100.00.',
+        to: '/reports/budgets',
+      },
     ]);
+  });
+});
+
+describe('NotificationService.inbox', () => {
+  it('lists what needs attention in full, urgent first, each with the screen that shows it', async () => {
+    const { f, reminders, notifications } = await setup();
+    await reminders.create({
+      title: 'Pay school fees',
+      dueDate: '2026-12-14',
+      repeat: 'none',
+      daysBefore: 0,
+    });
+    await reminders.create({
+      title: 'Renew insurance',
+      dueDate: '2027-02-01',
+      repeat: 'none',
+      daysBefore: 7,
+    });
+    const recurring = new RecurringService(f.db, f.platform.files);
+    await recurring.create({
+      name: 'Room rent',
+      type: 'expense',
+      amount: 1_200_000,
+      accountId: f.ids.sbi,
+      toAccountId: null,
+      categoryId: f.ids.food,
+      paymentMethodId: f.ids.bankTransfer,
+      frequency: 'monthly',
+      every: 1,
+      startDate: '2026-12-10',
+      endDate: null,
+    });
+    await recurring.generate(TODAY);
+    const [pending] = await recurring.pendingList();
+    await new BudgetService(f.db).saveMonth('2026-12', {
+      overall: null,
+      categories: [{ categoryId: f.ids.food, amount: 100_000, warningPercent: 80 }],
+    });
+    await f.transactions.create({
+      type: 'expense',
+      date: TODAY,
+      amount: 150_000,
+      accountId: f.ids.sbi,
+      categoryId: f.ids.food,
+      paymentMethodId: f.ids.gpay,
+    });
+
+    const inbox = await notifications.inbox(TODAY);
+    expect(inbox.map((i) => [i.kind, i.title, i.urgent, i.to])).toEqual([
+      [
+        'recurring',
+        'Room rent: ₹12,000.00 to review',
+        true,
+        `/transactions/new?pending=${String(pending?.id)}`,
+      ],
+      ['reminder', 'Pay school fees', true, '/settings/reminders/1'],
+      ['budget', 'Food & Dining budget exceeded', true, '/reports/budgets'],
+    ]);
+    // Not yet within its seven-day notice: not listed.
+    expect(inbox.some((i) => i.title === 'Renew insurance')).toBe(false);
   });
 });

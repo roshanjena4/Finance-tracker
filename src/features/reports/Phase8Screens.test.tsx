@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/app/router';
+import dayjs from 'dayjs';
 import { addMonths, monthName, monthOf } from '@/domain/budgets/budget';
 import type { SecurityService } from '@/services/security-service';
 import { makeStore } from '@/store/store';
@@ -45,56 +46,62 @@ async function withActivity() {
   return f;
 }
 
-describe('dashboard', () => {
-  it('shows net worth as a tally, this month and where the money is, each opening its records', async () => {
-    const f = await withActivity();
-    const router = renderApp(f.security, '/');
-    const tally = await screen.findByRole('region', { name: 'Net worth' });
-    expect(within(tally).getByRole('link', { name: /^Net worth/ })).toHaveTextContent('₹82,000');
-    expect(screen.getByRole('link', { name: /^Savings/ })).toHaveTextContent('75% of income');
-    const bank = screen.getByRole('link', { name: /^Bank accounts/ });
-    expect(bank).toHaveTextContent('₹80,000');
-    await userEvent.click(bank);
-    expect(router.state.location.pathname + router.state.location.search).toBe('/accounts?kind=bank');
-  });
-
-  it('ranks top spending with shares and lists recent transactions, each opening its records', async () => {
-    const f = await withActivity();
-    const router = renderApp(f.security, '/');
-    const top = await screen.findByRole('region', { name: 'Top spending' });
-    const food = within(top).getByRole('link', { name: /Food & Dining/ });
-    expect(food).toHaveTextContent('₹10,000');
-    expect(food).toHaveTextContent('100%');
-
-    const recent = screen.getByRole('region', { name: 'Recent transactions' });
-    expect(within(recent).getAllByRole('link')).toHaveLength(3); // two transactions and View all
-    expect(within(recent).getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/transactions');
-
-    await userEvent.click(food);
-    const params = new URLSearchParams(router.state.location.search);
-    expect(router.state.location.pathname).toBe('/transactions');
-    expect(params.get('category')).toBe(String(f.ids.food));
-    expect(params.get('kind')).toBe('expense');
-  });
-});
-
 describe('reports', () => {
   it('the monthly report shows income, expenses and savings', async () => {
     const f = await withActivity();
     renderApp(f.security, '/reports/month');
-    expect(await screen.findByText('Savings')).toBeInTheDocument();
-    expect(screen.getByText('75% of income')).toBeInTheDocument();
+    const summary = await screen.findByRole('group', { name: 'Summary' });
+    expect(summary).toHaveTextContent('Savings');
+    expect(summary).toHaveTextContent('75%');
+    const spending = screen.getByRole('list', { name: 'Spending by category' });
+    expect(spending).toHaveTextContent('Food & Dining');
+    expect(spending).toHaveTextContent('100%');
+    expect(screen.getByRole('list', { name: 'Income by category' })).toHaveTextContent('₹40,000');
+    // Collapsed details show a total and open on tap.
+    const sheet = screen.getByRole('button', { name: /Assets and liabilities/ });
+    expect(sheet).toHaveTextContent('Net worth: ₹82,000.00');
+    expect(sheet).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(sheet);
+    expect(screen.getByText('Total liabilities')).toBeInTheDocument();
+  });
+
+  it('exports the month as CSV from the report, after the warning', async () => {
+    const f = await withActivity();
+    renderApp(f.security, '/reports/month');
+    await userEvent.click(await screen.findByRole('button', { name: 'CSV' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => {
+      expect(f.platform.exports.shared).toHaveLength(1);
+    });
+    expect(f.platform.exports.shared[0]?.name).toBe(`transactions-${monthOf(today)}.csv`);
+  });
+
+  it('analytics totals follow the chosen period, with the spending breakdown by tabs', async () => {
+    const f = await withActivity();
+    renderApp(f.security, '/reports/analytics?range=1');
+    // The Analytics screen and its chart library load on first visit: allow for a busy test run.
+    const totals = await screen.findByRole('group', { name: 'Totals for the period' }, { timeout: 5000 });
+    expect(totals).toHaveTextContent('₹40,000.00');
+    expect(totals).toHaveTextContent('75% of income');
+    expect(screen.getByRole('radio', { name: '1M' })).toBeChecked();
     expect(screen.getByRole('list', { name: 'Spending by category' })).toHaveTextContent('Food & Dining');
+    await userEvent.click(screen.getByRole('radio', { name: 'Account' }));
+    expect(screen.getByRole('list', { name: 'Spending by account' })).toHaveTextContent('100%');
   });
 
   it('compares this month with the last one, row by row', async () => {
     const f = await withActivity();
     renderApp(f.security, '/reports/compare');
-    const table = await screen.findByRole('table', { name: 'Categories' });
-    expect(
-      within(table).getByRole('columnheader', { name: monthName(addMonths(monthOf(today), -1)) }),
-    ).toBeInTheDocument();
-    expect(within(table).getByRole('rowheader', { name: 'Food & Dining' })).toBeInTheDocument();
+    const cards = await screen.findByRole('group', { name: /compared with/ });
+    // More spending than last month is not good news: the expenses change is red, income green.
+    expect(cards).toHaveTextContent('vs ₹0 in ' + dayjs(`${addMonths(monthOf(today), -1)}-01`).format('MMM'));
+    expect(within(cards).getByText('Expenses').parentElement?.querySelector('.text-error')).not.toBeNull();
+    expect(within(cards).getByText('Income').parentElement?.querySelector('.text-income')).not.toBeNull();
+    expect(screen.getByRole('list', { name: 'Spending by category' })).toHaveTextContent('Food & Dining');
+    expect(screen.getByRole('list', { name: 'Legend' })).toHaveTextContent(
+      monthName(monthOf(today)).replace(/^(\w{3})\w*/, '$1'),
+    );
   });
 
   it('a CSV export asks first, then hands the file over', async () => {

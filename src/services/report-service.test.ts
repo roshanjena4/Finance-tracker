@@ -340,3 +340,87 @@ describe('percentChange', () => {
     expect(percentChange(0, 500)).toBeNull();
   });
 });
+
+describe('report figures added for the redesigned screens', () => {
+  it('gives every breakdown row its share of the total', async () => {
+    const { withShares } = await import('./report-service');
+    expect(withShares([{ amount: 300 }, { amount: 100 }, { amount: -50 }]).map((r) => r.share)).toEqual([
+      75, 25, 0,
+    ]);
+    expect(withShares([{ amount: 0 }]).map((r) => r.share)).toEqual([0]);
+  });
+
+  it('analytics totals a period and averages spending per month', async () => {
+    const { f, reports } = await setup();
+    const spend = (date: string, amount: number) =>
+      f.transactions.create({
+        type: 'expense',
+        date,
+        amount,
+        accountId: f.ids.sbi,
+        categoryId: f.ids.food,
+        paymentMethodId: f.ids.gpay,
+      });
+    await spend('2026-10-05', 300_000);
+    await spend('2026-12-05', 600_000);
+    const a = await reports.analytics(3, TODAY);
+    expect(a).toMatchObject({ from: '2026-10-01', to: TODAY, averageMonthlySpend: 300_000 });
+    expect(a.summary.expenses).toBe(900_000);
+    expect(a.trend).toHaveLength(6);
+    expect(a.breakdown.expenseCategories).toMatchObject([{ name: 'Food & Dining', share: 100 }]);
+    expect((await reports.analytics(1, TODAY)).summary.expenses).toBe(600_000);
+  });
+
+  it('says whether each headline change is good news: less spending is', async () => {
+    const { f, reports } = await setup();
+    await f.transactions.create({
+      type: 'expense',
+      date: '2026-11-05',
+      amount: 400_000,
+      accountId: f.ids.sbi,
+      categoryId: f.ids.food,
+      paymentMethodId: f.ids.gpay,
+    });
+    await f.transactions.create({
+      type: 'expense',
+      date: '2026-12-05',
+      amount: 100_000,
+      accountId: f.ids.sbi,
+      categoryId: f.ids.food,
+      paymentMethodId: f.ids.gpay,
+    });
+    const c = await reports.compare('2026-11', '2026-12', TODAY);
+    const byKey = new Map(c.headline.map((h) => [h.key, h]));
+    expect(byKey.get('expenses')).toMatchObject({
+      a: 400_000,
+      b: 100_000,
+      change: -300_000,
+      favourable: true,
+    });
+    expect(byKey.get('savings')).toMatchObject({ change: 300_000, favourable: true });
+    expect(byKey.get('income')).toMatchObject({ change: 0, favourable: null });
+  });
+
+  it('works out the debt ratio and its band', async () => {
+    const { debtLevelOf } = await import('./report-service');
+    expect([debtLevelOf(2999), debtLevelOf(3000), debtLevelOf(6000), debtLevelOf(6001)]).toEqual([
+      'low',
+      'moderate',
+      'moderate',
+      'high',
+    ]);
+    const { f, reports, card, cardMethod } = await setup();
+    await f.transactions.create({
+      type: 'expense',
+      date: '2026-12-02',
+      amount: 1_300_000,
+      accountId: card,
+      categoryId: f.ids.food,
+      paymentMethodId: cardMethod,
+    });
+    // Assets ₹52,000 (SBI ₹50,000 + cash ₹2,000); the card owes ₹13,000: 25%.
+    const o = await reports.netWorthOverview(TODAY);
+    expect(o.sheet.liabilities).toBe(1_300_000);
+    expect(o).toMatchObject({ debtRatioBps: 2500, debtLevel: 'low' });
+  });
+});

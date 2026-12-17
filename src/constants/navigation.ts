@@ -1,4 +1,4 @@
-import { ChartColumn, House, Landmark, ReceiptText, TrendingUp, type LucideIcon } from 'lucide-react';
+import { ChartColumn, House, Landmark, ReceiptText, Settings, type LucideIcon } from 'lucide-react';
 
 export interface TabDestination {
   path: string;
@@ -6,14 +6,37 @@ export interface TabDestination {
   icon: LucideIcon;
 }
 
-/** The five main destinations (MASTER_REQUIREMENTS §22; Settings opens from the top bar). */
+/**
+ * The five main destinations (owner's decision, December 2026: Accounts and Investments became
+ * Wealth, and Settings became a tab; the header keeps only the notifications bell).
+ */
 export const TABS: readonly TabDestination[] = [
   { path: '/', label: 'Home', icon: House },
   { path: '/transactions', label: 'Transactions', icon: ReceiptText },
-  { path: '/accounts', label: 'Accounts', icon: Landmark },
-  { path: '/investments', label: 'Investments', icon: TrendingUp },
+  { path: '/wealth', label: 'Wealth', icon: Landmark },
   { path: '/reports', label: 'Reports', icon: ChartColumn },
+  { path: '/settings', label: 'Settings', icon: Settings },
 ];
+
+/** Wealth's inner tabs, in swipe order. */
+export const WEALTH_TABS = [
+  { value: 'bank', label: 'Bank' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'cards', label: 'Cards' },
+  { value: 'loans', label: 'Loans' },
+  { value: 'investments', label: 'Investments' },
+  { value: 'owed', label: 'Owed to you' },
+] as const;
+export type WealthTab = (typeof WEALTH_TABS)[number]['value'];
+
+export function isWealthTab(value: string | null): value is WealthTab {
+  return WEALTH_TABS.some((t) => t.value === value);
+}
+
+/** The Wealth address for an inner tab. */
+export function wealthPath(tab: WealthTab): string {
+  return tab === 'bank' ? '/wealth' : `/wealth?tab=${tab}`;
+}
 
 /** Metadata each route declares in its `handle`. */
 export interface RouteMeta {
@@ -28,11 +51,13 @@ export function isRouteMeta(value: unknown): value is RouteMeta {
   );
 }
 
-/** The tab a path belongs to: its first segment ("/accounts/12" belongs to "/accounts"). */
+/** Sections that live under the Wealth tab. */
+const WEALTH_SEGMENTS = new Set(['wealth', 'accounts', 'cards', 'loans', 'investments']);
+
+/** The tab a path belongs to: its first segment ("/accounts/12" belongs to Wealth). */
 export function tabForPath(pathname: string): string | undefined {
   if (pathname === '/') return '/';
   const segment = pathname.split('/')[1] ?? '';
-  // Card screens live under the Accounts tab.
-  const first = segment === 'cards' ? '/accounts' : `/${segment}`;
+  const first = WEALTH_SEGMENTS.has(segment) ? '/wealth' : `/${segment}`;
   return TABS.find((tab) => tab.path === first)?.path;
 }

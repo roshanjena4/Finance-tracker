@@ -55,6 +55,12 @@ export interface BudgetOverview {
   spent: number;
   /** Top-level categories with spending in the month and no budget of their own (for comparison). */
   unbudgeted: CategorySpending[];
+  /**
+   * Spending in the month that no category budget covers: everything except spending in a category
+   * that has a budget, or whose parent category has one. The overall budget is a cap on the total,
+   * not a category, so it does not make spending "budgeted" here.
+   */
+  unbudgetedSpent: number;
 }
 
 export interface BudgetPlanLine {
@@ -101,14 +107,14 @@ export class BudgetService {
     }
     let total = 0;
     for (const value of direct.values()) total += value;
-    return { rolled, total };
+    return { rolled, total, direct };
   }
 
   async overview(month: BudgetMonth): Promise<BudgetOverview> {
     if (!isBudgetMonth(month)) throw new BudgetError('Choose a valid month.', 'invalid');
     const categories = await new CategoryRepository(this.db).list();
     const byId = new Map(categories.map((c) => [c.id, c]));
-    const { rolled, total } = await this.spending(month, categories);
+    const { rolled, total, direct } = await this.spending(month, categories);
     const budgets = await new BudgetRepository(this.db).forMonth(month);
 
     let overall: BudgetLine | null = null;
@@ -168,7 +174,13 @@ export class BudgetService {
       .filter((c) => c.spent !== 0)
       .sort((a, b) => b.spent - a.spent);
 
-    return { month, overall, categories: lines, spent: total, unbudgeted };
+    let covered = 0;
+    for (const [categoryId, amount] of direct) {
+      const parent = byId.get(categoryId)?.parentId ?? null;
+      if (budgeted.has(categoryId) || (parent !== null && budgeted.has(parent))) covered += amount;
+    }
+
+    return { month, overall, categories: lines, spent: total, unbudgeted, unbudgetedSpent: total - covered };
   }
 
   /** Months that have budgets, newest first (budget history). */

@@ -26,8 +26,8 @@ function renderAt(path: string) {
 }
 
 describe('AppShell', () => {
-  it('shows the five destinations and marks the current one', () => {
-    renderAt('/accounts');
+  it('shows the five destinations and marks the current one; old Accounts links open Wealth', async () => {
+    const router = renderAt('/accounts?kind=credit_card');
     const navs = screen.getAllByRole('navigation', { name: 'Main' });
     expect(navs).toHaveLength(2); // bottom bar and rail; CSS shows one per width
     const [bar] = navs;
@@ -36,26 +36,33 @@ describe('AppShell', () => {
     expect([...links].map((a) => a.textContent)).toEqual([
       'Home',
       'Transactions',
-      'Accounts',
-      'Investments',
+      'Wealth',
       'Reports',
+      'Settings',
     ]);
-    expect(bar.querySelector('[aria-current="page"]')?.textContent).toBe('Accounts');
-    expect(screen.getByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Wealth' })).toBeInTheDocument();
+    expect(bar.querySelector('[aria-current="page"]')?.textContent).toBe('Wealth');
+    expect(router.state.location.pathname + router.state.location.search).toBe('/wealth?tab=cards');
+    expect(screen.getByRole('tab', { name: 'Cards' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('opens Settings from the top bar and shows a back arrow there', async () => {
+  it('keeps only the notifications bell in the header; Settings is a tab', async () => {
     const router = renderAt('/');
-    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('button', { name: 'Lock now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    expect(router.state.location.pathname).toBe('/notifications');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reminders' })).toBeInTheDocument();
+    // A pushed screen (back arrow) has no bottom bar; only the rail for wide screens remains.
+    expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const bar = screen.getAllByRole('navigation', { name: 'Main' })[0];
+    if (!bar) throw new Error('missing nav');
+    await userEvent.click([...bar.querySelectorAll('a')].find((a) => a.textContent === 'Settings') ?? bar);
     expect(router.state.location.pathname).toBe('/settings');
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
-  });
-
-  it('locks from the top bar', async () => {
-    renderAt('/');
-    await userEvent.click(screen.getByRole('button', { name: 'Lock now' }));
-    expect(await service.status()).toMatchObject({ kind: 'locked' });
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   });
 
   it('lists every report on the Reports tab', () => {

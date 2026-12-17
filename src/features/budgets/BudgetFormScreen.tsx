@@ -45,6 +45,9 @@ export function BudgetFormScreen() {
   const monthParam = params.get('month');
   const month = monthParam && isBudgetMonth(monthParam) ? monthParam : monthOf(todayLocal());
   const from = params.get('from');
+  // "Set limit" on an unbudgeted category opens the form with that category's line added.
+  const categoryParam = Number(params.get('category'));
+  const addCategoryId = Number.isSafeInteger(categoryParam) && categoryParam > 0 ? categoryParam : null;
   const data = useLoad(
     async (s) => ({
       plan: await s.budgets.plan(month),
@@ -68,6 +71,7 @@ export function BudgetFormScreen() {
       start={start}
       copiedFrom={start === plan ? null : (earlier?.month ?? null)}
       categories={categories}
+      addCategoryId={addCategoryId}
     />
   );
 }
@@ -77,11 +81,14 @@ function BudgetForm({
   start,
   copiedFrom,
   categories,
+  addCategoryId,
 }: {
   month: BudgetMonth;
   start: BudgetPlan;
   copiedFrom: BudgetMonth | null;
   categories: CategoryNode[];
+  /** A category to add a line for when the form opens (skipped if it already has one). */
+  addCategoryId: number | null;
 }) {
   const { services, changed } = useFinance();
   const navigate = useNavigate();
@@ -92,13 +99,19 @@ function BudgetForm({
   const [overallWarning, setOverallWarning] = useState(
     String(start.overall?.warningPercent ?? DEFAULT_WARNING_PERCENT),
   );
-  const [lines, setLines] = useState<LineState[]>(
-    start.categories.map((l) => ({
+  const [lines, setLines] = useState<LineState[]>(() => {
+    const initial = start.categories.map((l) => ({
       categoryId: l.categoryId,
       amount: paiseToText(l.amount),
       warning: String(l.warningPercent),
-    })),
-  );
+    }));
+    const known = categories.some(
+      (c) => c.id === addCategoryId || c.children.some((child) => child.id === addCategoryId),
+    );
+    if (addCategoryId !== null && known && !initial.some((l) => l.categoryId === addCategoryId))
+      initial.push({ categoryId: addCategoryId, amount: '', warning: String(DEFAULT_WARNING_PERCENT) });
+    return initial;
+  });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

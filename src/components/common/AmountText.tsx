@@ -48,9 +48,9 @@ export function AmountText({ value, kind = 'balance', size = 'row', className }:
   let signed = value;
   if (magnitudeKinds.includes(kind)) signed = Math.abs(value);
   if (kind === 'expense') signed = -Math.abs(value);
-  // Income (green) and expenses (red) are shown without + or −; colour and the row's icon carry
-  // the direction on screen, and the spoken text keeps "plus" / "minus".
-  const parts = toAmountParts(signed, kind === 'expense' || kind === 'income' ? 'never' : signFor(kind));
+  // Income is green with "+", expenses red with "−" (owner's decision, December 2026: sign and
+  // colour together, so the direction never depends on colour alone).
+  const parts = toAmountParts(signed, signFor(kind));
   const paiseScaled = size === 'figure' || size === 'hero' || size === 'headline';
 
   return (

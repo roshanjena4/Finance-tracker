@@ -27,10 +27,19 @@ function TooltipBox({ active, payload }: { active?: boolean; payload?: { payload
 }
 
 /** Month-end net worth as one 2px line; a single series needs no legend. */
-export function NetWorthChart({ data, title = 'Net worth' }: { data: NetWorthPoint[]; title?: string }) {
+export function NetWorthChart({
+  data,
+  title = 'Net worth',
+  className,
+}: {
+  data: NetWorthPoint[];
+  title?: string;
+  className?: string;
+}) {
   return (
     <ChartFrame
       title={title}
+      className={className}
       table={
         <FiguresTable
           caption={title}

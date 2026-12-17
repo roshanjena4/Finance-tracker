@@ -1,9 +1,9 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  ChevronRight,
-  Clock,
   CreditCard,
+  Eye,
+  EyeOff,
   Landmark,
   Minus,
   Repeat,
@@ -21,12 +21,15 @@ import { Badge } from '@/components/common/Badge';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
+import { MeterBar, cardClass } from '@/components/common/Surface';
 import { TopSpendingList } from '@/components/finance/TopSpendingList';
 import { TransactionRow } from '@/components/finance/TransactionRow';
 import { AddFab } from '@/components/layout/AddFab';
+import { wealthPath } from '@/constants/navigation';
 import { monthName, monthOf, monthRange } from '@/domain/budgets/budget';
-import { formatINRInline } from '@/domain/money/money';
+import { useHiddenAmounts } from '@/hooks/use-hidden-amounts';
 import type { Dashboard } from '@/services/report-service';
+import type { PendingView } from '@/services/recurring-service';
 import { cn } from '@/utils/cn';
 import { formatDate, todayLocal } from '@/utils/dates';
 
@@ -35,37 +38,24 @@ const IncomeExpenseChart = lazy(async () => ({
   default: (await import('@/components/charts/IncomeExpenseChart')).IncomeExpenseChart,
 }));
 
-const rowLink =
-  '-mx-2 grid min-h-[var(--row-1)] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-inner px-2 py-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
-
-const card = 'rounded-card bg-paper-2 shadow-raised';
 const cardLink =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus transition-[background-color] duration-[var(--dur-short)]';
 /** Sections settle in as the data arrives; never before it, and not at all with reduced motion. */
-const riseIn = 'motion-safe:animate-[rise-in_var(--dur-long)_var(--ease-out)_both]';
+const riseIn = 'motion-safe:animate-[rise-in_var(--dur-long)_var(--ease-out)_backwards]';
+const headerLink =
+  'rounded-pill px-3 py-2 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-focus';
+const actionPill =
+  'inline-flex min-h-[var(--control-h-compact)] items-center rounded-pill bg-accent-tint px-4 text-sm font-semibold text-accent-text hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-function FigureRow({
-  to,
-  label,
-  detail,
-  children,
-}: {
-  to: string;
-  label: string;
-  detail?: string;
-  children: ReactNode;
-}) {
+/** Shown in place of an amount while the net worth card is hidden. */
+function Masked({ size = 'row' }: { size?: 'row' | 'hero' }) {
   return (
-    <li>
-      <Link to={to} className={rowLink}>
-        <span className="min-w-0">
-          <span className="block truncate">{label}</span>
-          {detail ? <span className="block truncate text-sm text-muted">{detail}</span> : null}
-        </span>
-        {children}
-        <ChevronRight className="size-4 text-muted" aria-hidden="true" />
-      </Link>
-    </li>
+    <span
+      className={cn('num text-ink-2', size === 'hero' ? 'font-display text-xl' : 'text-base font-medium')}
+    >
+      <span aria-hidden="true">₹ ••••••</span>
+      <span className="sr-only">Hidden</span>
+    </span>
   );
 }
 
@@ -85,7 +75,7 @@ function IconChip({ icon: Icon, tone }: { icon: LucideIcon; tone: string }) {
   );
 }
 
-/** "Up 12% on last month", in words and an icon, never colour alone. Neutral: more spending is not an error. */
+/** "Up 12% on last month", in words and an icon, never colour alone. */
 function ChangeLine({ percent, none }: { percent: number | null; none: string }) {
   if (percent === null) return <span className="text-sm text-muted">{none}</span>;
   const Icon = percent > 0 ? TrendingUp : percent < 0 ? TrendingDown : Minus;
@@ -102,7 +92,7 @@ function ChangeLine({ percent, none }: { percent: number | null; none: string })
 }
 
 /** One figure in a card: an icon, a label, the amount and one line of context. */
-function StatCard({
+function StatLink({
   to,
   label,
   icon,
@@ -124,12 +114,7 @@ function StatCard({
   return (
     <Link
       to={to}
-      className={cn(
-        card,
-        cardLink,
-        'grid flex-[1_1_9rem] content-start gap-2 p-4 hover:bg-paper-3',
-        className,
-      )}
+      className={cn(cardClass, cardLink, 'grid content-start gap-2 p-4 hover:bg-paper-3', className)}
     >
       <span className="flex items-center gap-2">
         <IconChip icon={icon} tone={tone} />
@@ -141,95 +126,128 @@ function StatCard({
   );
 }
 
-/** Net worth first and largest, with what it is made of beside it (MASTER_REQUIREMENTS §14). */
+/** 1. Net worth, with the eye that hides the figures (remembered until tapped again). */
 function NetWorthCard({ d }: { d: Dashboard }) {
   const s = d.sheet;
+  const [hidden, toggle] = useHiddenAmounts();
   return (
-    <section aria-labelledby="home-net-worth" className={cn(card, riseIn, 'grid gap-4 p-4')}>
+    <section aria-labelledby="home-net-worth" className={cn(cardClass, riseIn, 'grid gap-4 p-4')}>
+      <div className="flex items-center gap-1">
+        <h2 id="home-net-worth" className="flex items-center gap-2 text-sm font-medium text-ink-2">
+          <Scale className="size-4" aria-hidden="true" />
+          Net worth
+        </h2>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-pressed={hidden}
+          aria-label={hidden ? 'Show amounts' : 'Hide amounts'}
+          className="grid size-9 place-items-center rounded-pill text-ink-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          {hidden ? (
+            <EyeOff className="size-4" aria-hidden="true" />
+          ) : (
+            <Eye className="size-4" aria-hidden="true" />
+          )}
+        </button>
+      </div>
       <Link
         to="/reports/net-worth"
         className={cn(cardLink, '-m-2 grid gap-1 rounded-inner p-2 hover:bg-paper-3')}
       >
-        <span id="home-net-worth" className="flex items-center gap-2 text-sm font-medium text-ink-2">
-          <Scale className="size-4" aria-hidden="true" />
-          Net worth
-        </span>
-        <AnimatedAmount value={s.netWorth} size="hero" />
+        <span className="sr-only">Net worth</span>
+        {hidden ? <Masked size="hero" /> : <AnimatedAmount value={s.netWorth} size="hero" />}
         <span className="text-sm text-muted">What you own minus what you owe, today</span>
       </Link>
       <div className="flex flex-wrap gap-3">
         <Link
-          to="/reports/month"
+          to={wealthPath('bank')}
           className={cn(cardLink, 'grid flex-[1_1_8rem] gap-1 rounded-inner bg-paper-3 p-3 hover:bg-rule')}
         >
           <span className="flex items-center gap-2 text-sm text-ink-2">
-            <Landmark className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <Landmark className="size-4 shrink-0 text-income" aria-hidden="true" />
             Assets
           </span>
-          <AnimatedAmount value={s.assets} />
+          {hidden ? <Masked /> : <AnimatedAmount value={s.assets} />}
         </Link>
         <Link
-          to="/accounts?kind=credit_card"
+          to={wealthPath('cards')}
           className={cn(cardLink, 'grid flex-[1_1_8rem] gap-1 rounded-inner bg-paper-3 p-3 hover:bg-rule')}
         >
           <span className="flex items-center gap-2 text-sm text-ink-2">
-            <CreditCard className="size-4 shrink-0 text-owed-text" aria-hidden="true" />
+            <CreditCard className="size-4 shrink-0 text-error" aria-hidden="true" />
             Liabilities
           </span>
-          <AnimatedAmount value={s.liabilities} kind="owed" />
+          {hidden ? <Masked /> : <AnimatedAmount value={s.liabilities} className="text-error" />}
         </Link>
       </div>
     </section>
   );
 }
 
-function MonthCards({ d, from, to }: { d: Dashboard; from: string; to: string }) {
-  const m = d.month;
-  const savingsShare = m.savingsPercent === null ? null : Math.max(0, Math.min(100, m.savingsPercent));
+/** 2. Coming up, with the action for each: review an entry, pay a bill, see a schedule. */
+function ComingUp({ d, pending }: { d: Dashboard; pending: PendingView[] }) {
+  const futureRecurring = d.recurring.slice(0, 3);
+  if (pending.length === 0 && d.bills.length === 0 && futureRecurring.length === 0) return null;
+  const row = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3';
   return (
-    <div className="flex flex-wrap gap-3">
-      <StatCard
-        to={`/transactions?kind=income&from=${from}&to=${to}`}
-        label="Income"
-        icon={ArrowDownLeft}
-        tone="--color-income"
-        value={m.income}
-        kind="income"
-      >
-        <ChangeLine percent={d.change.income} none="Nothing last month" />
-      </StatCard>
-      <StatCard
-        to={`/transactions?kind=expense&from=${from}&to=${to}`}
-        label="Expenses"
-        icon={ArrowUpRight}
-        tone="--color-ink-2"
-        value={m.expenses}
-        kind="expense"
-      >
-        <ChangeLine percent={d.change.expenses} none="Nothing last month" />
-      </StatCard>
-      <StatCard
-        to="/reports/month"
-        label="Savings"
-        icon={Scale}
-        tone="--color-accent-text"
-        value={m.savings}
-        kind="balance"
-        className="flex-[1_1_100%]"
-      >
-        <span className="text-sm text-muted">
-          {m.savingsPercent === null ? 'No income yet this month' : `${String(m.savingsPercent)}% of income`}
-        </span>
-        {savingsShare !== null && savingsShare > 0 ? (
-          <span aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-paper-3">
-            <span
-              className="block h-full origin-left rounded-pill bg-accent motion-safe:animate-[grow-x_var(--dur-long)_var(--ease-out)_both]"
-              style={{ transform: `scaleX(${String(savingsShare / 100)})` }}
-            />
-          </span>
-        ) : null}
-      </StatCard>
-    </div>
+    <section aria-labelledby="home-upcoming" className={cn(riseIn, 'grid gap-2')}>
+      <SectionHeader title="Coming up" id="home-upcoming" />
+      <ul className={cn(cardClass, 'divide-y divide-rule px-4')}>
+        {pending.map((p) => (
+          <li key={`pending-${String(p.id)}`} className={row}>
+            <IconChip icon={Repeat} tone="--color-owed-text" />
+            <span className="min-w-0">
+              <span className="block font-medium break-words">{p.rule.name}</span>
+              <span className="block text-sm text-muted">{formatDate(p.dueDate)}, waits for your review</span>
+            </span>
+            <span className="grid justify-items-end gap-1">
+              <AmountText value={p.rule.amount} />
+              <Link to={`/transactions/new?pending=${String(p.id)}`} className={actionPill}>
+                Review
+              </Link>
+            </span>
+          </li>
+        ))}
+        {d.bills.map((b) => (
+          <li key={`bill-${String(b.cardId)}`} className={row}>
+            <IconChip icon={CreditCard} tone={b.overdue ? '--color-error' : '--color-owed-text'} />
+            <span className="min-w-0">
+              <span className="block font-medium break-words">{b.name} bill</span>
+              <span className="block text-sm text-muted">
+                {b.overdue ? <Badge tone="error">Overdue</Badge> : `Due ${formatDate(b.dueDate)}`}
+              </span>
+            </span>
+            <span className="grid justify-items-end gap-1">
+              <AmountText value={b.remaining} kind="owed" />
+              <Link to={`/cards/${String(b.cardId)}`} className={actionPill}>
+                Pay
+              </Link>
+            </span>
+          </li>
+        ))}
+        {futureRecurring.map((r) => (
+          <li key={`rec-${String(r.ruleId)}-${r.date}`} className={row}>
+            <IconChip icon={Repeat} tone="--color-ink-2" />
+            <span className="min-w-0">
+              <span className="block font-medium break-words">{r.name}</span>
+              <span className="block text-sm text-muted">
+                {formatDate(r.date)}, will wait for your review
+              </span>
+            </span>
+            <span className="grid justify-items-end gap-1">
+              <AmountText
+                value={r.amount}
+                kind={r.type === 'income' ? 'income' : r.type === 'expense' ? 'expense' : 'transfer'}
+              />
+              <Link to={`/settings/recurring/${String(r.ruleId)}`} className={actionPill}>
+                View
+              </Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -239,17 +257,13 @@ function DashboardSkeleton() {
       <span className="sr-only" role="status">
         Loading your dashboard
       </span>
-      <div aria-hidden="true" className={cn(card, 'grid gap-4 p-4')}>
+      <div aria-hidden="true" className={cn(cardClass, 'grid gap-4 p-4')}>
         <span className="h-4 w-24 animate-pulse rounded-pill bg-paper-3" />
         <span className="h-10 w-48 animate-pulse rounded-inner bg-paper-3" />
         <span className="grid grid-cols-2 gap-3">
           <span className="h-16 animate-pulse rounded-inner bg-paper-3" />
           <span className="h-16 animate-pulse rounded-inner bg-paper-3" />
         </span>
-      </div>
-      <div aria-hidden="true" className="grid grid-cols-2 gap-3">
-        <span className={cn(card, 'h-32 animate-pulse')} />
-        <span className={cn(card, 'h-32 animate-pulse')} />
       </div>
       <div aria-hidden="true">
         <SkeletonRows count={3} />
@@ -258,55 +272,20 @@ function DashboardSkeleton() {
   );
 }
 
-/** The single most pressing thing owed or waiting: an overdue or due card bill, else entries to review. */
-function OwedStrip({ d }: { d: Dashboard }) {
-  const bill = d.bills[0];
-  if (bill) {
-    return (
-      <Link
-        to={`/cards/${String(bill.cardId)}`}
-        className="flex min-h-[var(--row-1)] items-center gap-3 rounded-card bg-owed-tint px-4 py-3 text-owed-text hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <CreditCard className="size-5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">
-            {bill.name}: {formatINRInline(bill.remaining)}{' '}
-            {bill.overdue ? 'overdue' : `due ${formatDate(bill.dueDate)}`}
-          </span>
-          <span className="block text-sm">
-            Minimum {formatINRInline(bill.minimumDue)}
-            {bill.minimumIsEstimate ? ' (estimate)' : ''}
-          </span>
-        </span>
-        <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-      </Link>
-    );
-  }
-  if (d.pendingCount > 0) {
-    return (
-      <Link
-        to="/transactions/pending"
-        className="flex min-h-[var(--row-1)] items-center gap-3 rounded-card bg-owed-tint px-4 py-3 text-owed-text hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <Clock className="size-5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 font-medium">
-          {d.pendingCount === 1
-            ? '1 recurring entry to review'
-            : `${String(d.pendingCount)} recurring entries to review`}
-        </span>
-        <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-      </Link>
-    );
-  }
-  return null;
-}
-
-/** The dashboard (MASTER_REQUIREMENTS §14). Every figure comes from ReportService. */
+/**
+ * Home (MASTER_REQUIREMENTS §14), five sections (owner's brief, December 2026): net worth, what is
+ * coming up and needs action, this month, top spending and recent transactions, the last six
+ * months. Every figure comes from ReportService.
+ */
 export function HomeScreen() {
   const today = todayLocal();
   const month = monthOf(today);
   const data = useLoad(
-    async (s) => ({ dashboard: await s.reports.dashboard(today), trend: await s.reports.trend(month, 6) }),
+    async (s) => ({
+      dashboard: await s.reports.dashboard(today),
+      trend: await s.reports.trend(month, 6),
+      pending: await s.recurring.pendingList(),
+    }),
     [today, month],
   );
   const { from, to } = monthRange(month);
@@ -324,28 +303,66 @@ export function HomeScreen() {
       {data.status === 'ready'
         ? (() => {
             const d = data.data.dashboard;
-            const s = d.sheet;
+            const m = d.month;
+            const savingsShare =
+              m.savingsPercent === null ? null : Math.max(0, Math.min(100, m.savingsPercent));
             return (
               <>
-                <div className="grid gap-4">
-                  <NetWorthCard d={d} />
-                  <OwedStrip d={d} />
-                </div>
+                <NetWorthCard d={d} />
+                <ComingUp d={d} pending={data.data.pending} />
 
                 <section aria-labelledby="home-month" className={cn(riseIn, 'grid gap-3')}>
                   <SectionHeader
                     title={monthName(month)}
                     id="home-month"
                     action={
-                      <Link
-                        to="/reports/month"
-                        className="rounded-pill px-3 py-2 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-focus"
-                      >
+                      <Link to="/reports/month" className={headerLink}>
                         Monthly report
                       </Link>
                     }
                   />
-                  <MonthCards d={d} from={from} to={to} />
+                  <div className="flex flex-wrap gap-3">
+                    <StatLink
+                      to={`/transactions?kind=income&from=${from}&to=${to}`}
+                      label="Income"
+                      icon={ArrowDownLeft}
+                      tone="--color-income"
+                      value={m.income}
+                      kind="income"
+                      className="flex-[1_1_9rem]"
+                    >
+                      <ChangeLine percent={d.change.income} none="Nothing last month" />
+                    </StatLink>
+                    <StatLink
+                      to={`/transactions?kind=expense&from=${from}&to=${to}`}
+                      label="Expenses"
+                      icon={ArrowUpRight}
+                      tone="--color-error"
+                      value={m.expenses}
+                      kind="expense"
+                      className="flex-[1_1_9rem]"
+                    >
+                      <ChangeLine percent={d.change.expenses} none="Nothing last month" />
+                    </StatLink>
+                    <StatLink
+                      to="/reports/month"
+                      label="Savings"
+                      icon={Scale}
+                      tone={m.savings >= 0 ? '--color-income' : '--color-error'}
+                      value={m.savings}
+                      kind="balance"
+                      className="flex-[1_1_100%]"
+                    >
+                      <span className="text-sm text-muted">
+                        {m.savingsPercent === null
+                          ? 'No income yet this month'
+                          : `${String(m.savingsPercent)}% of income`}
+                      </span>
+                      {savingsShare !== null && savingsShare > 0 ? (
+                        <MeterBar percent={savingsShare} tone="income" />
+                      ) : null}
+                    </StatLink>
+                  </div>
                 </section>
 
                 <section aria-labelledby="home-top" className={cn(riseIn, 'grid gap-2')}>
@@ -353,17 +370,13 @@ export function HomeScreen() {
                     title="Top spending"
                     id="home-top"
                     action={
-                      <Link
-                        to="/reports/analytics"
-                        className="rounded-pill px-3 py-2 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-focus"
-                      >
+                      <Link to="/reports/analytics" className={headerLink}>
                         Analytics
                       </Link>
                     }
                   />
                   {d.topSpending.length > 0 ? (
-                    <div className={cn(card, 'px-4 py-2')}>
-                      <p className="pt-1 text-sm text-muted">This month, share of your spending</p>
+                    <div className={cn(cardClass, 'px-4 py-2')}>
                       <TopSpendingList
                         items={d.topSpending}
                         linkFor={(c) =>
@@ -372,7 +385,7 @@ export function HomeScreen() {
                       />
                     </div>
                   ) : (
-                    <p className={cn(card, 'p-4 text-sm text-muted')}>
+                    <p className={cn(cardClass, 'p-4 text-sm text-muted')}>
                       No spending recorded this month yet. Your top categories appear here once you add
                       expenses.
                     </p>
@@ -384,16 +397,13 @@ export function HomeScreen() {
                     title="Recent transactions"
                     id="home-recent"
                     action={
-                      <Link
-                        to="/transactions"
-                        className="rounded-pill px-3 py-2 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-focus"
-                      >
+                      <Link to="/transactions" className={headerLink}>
                         View all
                       </Link>
                     }
                   />
                   {d.recent.length > 0 ? (
-                    <ul className={cn(card, 'divide-y divide-rule px-4')}>
+                    <ul className={cn(cardClass, 'divide-y divide-rule px-4')}>
                       {d.recent.map((t) => (
                         <li key={t.id}>
                           <TransactionRow transaction={t} showDate />
@@ -401,91 +411,11 @@ export function HomeScreen() {
                       ))}
                     </ul>
                   ) : (
-                    <p className={cn(card, 'p-4 text-sm text-muted')}>
-                      No transactions yet. Tap Add to record your first one.
+                    <p className={cn(cardClass, 'p-4 text-sm text-muted')}>
+                      No transactions yet. Tap + to record your first one.
                     </p>
                   )}
                 </section>
-
-                <section aria-labelledby="home-money" className={cn(riseIn, 'grid gap-2')}>
-                  <SectionHeader title="Your money" id="home-money" />
-                  <ul className={cn(card, 'px-4 py-1')}>
-                    <FigureRow to="/accounts?kind=bank" label="Bank accounts">
-                      <AmountText value={s.bank} />
-                    </FigureRow>
-                    <FigureRow to="/accounts?kind=cash" label="Cash">
-                      <AmountText value={s.cash} />
-                    </FigureRow>
-                    {d.hasCards ? (
-                      <FigureRow
-                        to="/accounts?kind=credit_card"
-                        label="Credit cards owed"
-                        detail={`${formatINRInline(d.availableCredit)} credit available`}
-                      >
-                        <AmountText value={s.cardsOwed} kind="owed" />
-                      </FigureRow>
-                    ) : null}
-                    {s.loansOwed !== 0 ? (
-                      <FigureRow to="/accounts?kind=loan" label="Loans you owe">
-                        <AmountText value={s.loansOwed} kind="owed" />
-                      </FigureRow>
-                    ) : null}
-                    <FigureRow to="/investments" label="Investments and assets">
-                      <AmountText value={s.investmentsTotal} kind="investment" />
-                    </FigureRow>
-                  </ul>
-                </section>
-
-                {d.bills.length > 0 || d.recurring.length > 0 ? (
-                  <section aria-labelledby="home-upcoming" className="grid gap-1">
-                    <SectionHeader title="Coming up" id="home-upcoming" />
-                    <ul className="divide-y divide-rule">
-                      {d.bills.map((b) => (
-                        <li key={`bill-${String(b.cardId)}`}>
-                          <Link to={`/cards/${String(b.cardId)}`} className={rowLink}>
-                            <span className="flex min-w-0 items-center gap-3">
-                              <CreditCard className="size-5 shrink-0 text-muted" aria-hidden="true" />
-                              <span className="min-w-0">
-                                <span className="block truncate">{b.name} bill</span>
-                                <span className="block truncate text-sm text-muted">
-                                  Due {formatDate(b.dueDate)}
-                                </span>
-                              </span>
-                            </span>
-                            {b.overdue ? (
-                              <Badge tone="error">Overdue</Badge>
-                            ) : (
-                              <AmountText value={b.remaining} kind="owed" />
-                            )}
-                            <ChevronRight className="size-4 text-muted" aria-hidden="true" />
-                          </Link>
-                        </li>
-                      ))}
-                      {d.recurring.slice(0, 5).map((r) => (
-                        <li key={`rec-${String(r.ruleId)}-${r.date}`}>
-                          <Link to={`/settings/recurring/${String(r.ruleId)}`} className={rowLink}>
-                            <span className="flex min-w-0 items-center gap-3">
-                              <Repeat className="size-5 shrink-0 text-muted" aria-hidden="true" />
-                              <span className="min-w-0">
-                                <span className="block truncate">{r.name}</span>
-                                <span className="block truncate text-sm text-muted">
-                                  {formatDate(r.date)}, waits for your review
-                                </span>
-                              </span>
-                            </span>
-                            <AmountText
-                              value={r.amount}
-                              kind={
-                                r.type === 'income' ? 'income' : r.type === 'expense' ? 'expense' : 'transfer'
-                              }
-                            />
-                            <ChevronRight className="size-4 text-muted" aria-hidden="true" />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ) : null}
 
                 <Suspense fallback={<SkeletonRows count={2} label="Loading the chart" />}>
                   <IncomeExpenseChart data={data.data.trend} title="Last 6 months" />
@@ -494,7 +424,7 @@ export function HomeScreen() {
             );
           })()
         : null}
-      <AddFab label="Add transaction" to="/transactions/new" />
+      <AddFab label="Add a transaction" to="/transactions/new" />
     </div>
   );
 }

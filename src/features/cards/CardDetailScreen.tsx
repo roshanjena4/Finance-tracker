@@ -1,6 +1,6 @@
-import { Archive, ArchiveRestore, CreditCard, Gift, Pencil, Plus, Receipt, RotateCcw } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { CalendarClock, CreditCard, Gift, Plus, Receipt, RotateCcw } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { AmountText } from '@/components/common/AmountText';
@@ -11,16 +11,36 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { BottomSheet, ConfirmDialog } from '@/components/common/Overlay';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
+import { MeterBar, cardClass } from '@/components/common/Surface';
+import { Tabs } from '@/components/common/Tabs';
 import { TextField } from '@/components/forms/TextField';
+import { useScreenHeader, useSwipeTabs, type HeaderMenuItem } from '@/components/layout/screen-chrome';
 import { formatINR } from '@/domain/money/money';
 import { TransactionList } from '@/features/transactions/TransactionList';
 import { CreditCardService } from '@/services/credit-card-service';
+import { cn } from '@/utils/cn';
 import { formatDate, todayLocal } from '@/utils/dates';
+import { PayBillSheet } from './PayBillSheet';
 
-const primaryAction =
-  'inline-flex min-h-[var(--control-h-compact)] items-center gap-2 rounded-pill bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-hi focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
-const action =
+/** Icon above its label in three equal columns, so all three fit on the narrowest phone. */
+const quickAction =
+  'grid min-h-[var(--row-1)] min-w-0 content-center justify-items-center gap-1 rounded-card px-2 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+const secondaryAction =
   'inline-flex min-h-[var(--control-h-compact)] items-center gap-2 rounded-pill bg-paper-3 px-4 text-sm font-semibold hover:bg-rule focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+const SECTIONS = [
+  { value: 'transactions', label: 'Transactions' },
+  { value: 'statements', label: 'Statements' },
+  { value: 'emis', label: 'EMIs' },
+  { value: 'rewards', label: 'Rewards' },
+] as const;
+type Section = (typeof SECTIONS)[number]['value'];
+
+function ordinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${String(n)}th`;
+  return `${String(n)}${n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
+}
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -31,11 +51,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A card's dashboard (MASTER_REQUIREMENTS §10). */
+/** A card's page (MASTER_REQUIREMENTS §10): what is owed, quick actions, then one section at a time. */
 export function CardDetailScreen() {
   const { id } = useParams();
   const cardId = Number(id);
   const today = todayLocal();
+  const navigate = useNavigate();
   const { services, changed } = useFinance();
   const showSnackbar = useSnackbar();
   const data = useLoad(
@@ -48,8 +69,41 @@ export function CardDetailScreen() {
     [cardId, today],
   );
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [section, setSection] = useState<Section>('transactions');
   const [error, setError] = useState<string | null>(null);
+
+  // The header names the card; Edit card and Archive live under its ⋮ menu.
+  const card0 = data.status === 'ready' ? data.data.summary.card : null;
+  const menu = useMemo<HeaderMenuItem[] | undefined>(
+    () =>
+      card0
+        ? [
+            {
+              label: 'Edit card',
+              onSelect: () => {
+                void navigate(`/accounts/${String(card0.id)}/edit`);
+              },
+            },
+            {
+              label: card0.isActive ? 'Archive' : 'Restore',
+              onSelect: () => {
+                setConfirmArchive(true);
+              },
+            },
+          ]
+        : undefined,
+    [card0, navigate],
+  );
+  useScreenHeader({ title: card0?.name, menu });
+  const sectionIndex = SECTIONS.findIndex((t) => t.value === section);
+  const goSection = useCallback((i: number) => {
+    const next = SECTIONS[i];
+    if (next) setSection(next.value);
+  }, []);
+  useSwipeTabs(sectionIndex, SECTIONS.length, goSection);
 
   if (data.status === 'loading') return <SkeletonRows count={5} label="Loading the card" />;
   if (data.status === 'error')
@@ -62,7 +116,10 @@ export function CardDetailScreen() {
     );
   const { summary, statements, plans, rewards } = data.data;
   const { card, latest } = summary;
-  const usedShare = Math.min(1, Math.max(0, summary.used / summary.creditLimit));
+  const usedPercent =
+    summary.creditLimit > 0
+      ? Math.round(Math.min(1, Math.max(0, summary.used / summary.creditLimit)) * 100)
+      : 0;
   // Only the latest statement asks for review; older ones are history.
   const toReview = statements[0]?.statement.reviewedAt === null ? statements[0] : undefined;
 
@@ -80,36 +137,23 @@ export function CardDetailScreen() {
   }
 
   return (
-    <div className="grid gap-6 pb-8">
-      <header className="grid gap-3 pt-2">
+    <div className="grid gap-4 pb-8 pt-2">
+      <section aria-label="What you owe on this card" className={cn(cardClass, 'grid gap-3 p-4')}>
         <p className="text-sm text-muted">
-          {card.bankName}
-          {!card.isActive ? ', archived' : ''}
+          {card.bankName ? `${card.bankName} · ` : ''}Owed now{!card.isActive ? ' · Archived' : ''}
         </p>
-        <div>
-          <p className="text-sm text-muted">Owed now</p>
-          <AmountText value={summary.used} kind="owed" size="figure" />
-        </div>
-        <div className="grid gap-1">
-          <div
-            className="h-2 overflow-hidden rounded-pill bg-paper-3"
-            role="progressbar"
-            aria-label="Credit used"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(usedShare * 100)}
-          >
-            <span
-              className="block h-full origin-left rounded-pill bg-owed"
-              style={{ transform: `scaleX(${String(usedShare)})` }}
-            />
-          </div>
-          <p className="flex justify-between text-sm text-muted">
-            <span>{formatINR(summary.available)} available</span>
-            <span>of {formatINR(summary.creditLimit)} limit</span>
+        <AmountText value={summary.used} kind="owed" size="hero" />
+        <div className="grid gap-1.5" role="group" aria-label={`${String(usedPercent)}% of the limit used`}>
+          <MeterBar percent={usedPercent} tone={usedPercent >= 80 ? 'expense' : 'owed'} />
+          <p className="text-sm text-ink-2">
+            {usedPercent}% used · {formatINR(summary.available)} available of {formatINR(summary.creditLimit)}
           </p>
         </div>
-      </header>
+        <span className="inline-flex items-center gap-2 justify-self-start rounded-pill bg-paper-3 px-3 py-1 text-sm text-ink-2">
+          <CalendarClock className="size-4" aria-hidden="true" />
+          Statement closes on {ordinal(card.statementDay ?? 1)}
+        </span>
+      </section>
 
       {error ? (
         <Banner tone="error" live>
@@ -129,196 +173,190 @@ export function CardDetailScreen() {
         </Banner>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <Link to={`/transactions/new?type=card_payment&card=${String(cardId)}`} className={primaryAction}>
-          <CreditCard className="size-4" aria-hidden="true" />
-          Pay bill
-        </Link>
-        <Link to={`/transactions/new?type=card_charge&card=${String(cardId)}`} className={action}>
-          <Receipt className="size-4" aria-hidden="true" />
-          Add charge
-        </Link>
-        <Link to={`/transactions/new?type=cashback&card=${String(cardId)}`} className={action}>
-          <RotateCcw className="size-4" aria-hidden="true" />
-          Add cashback
-        </Link>
-      </div>
-
-      <section aria-labelledby="due-heading" className="grid gap-1">
-        <h2 id="due-heading" className="text-md">
-          {latest ? `Statement of ${formatDate(latest.statement.periodEnd)}` : 'No statement yet'}
-        </h2>
-        {latest ? (
-          <dl className="divide-y divide-rule">
-            <Row label="Total due">
-              <AmountText value={latest.totalDue} kind="owed" />
-            </Row>
-            <Row label="Paid since">
-              <AmountText value={latest.paid} kind="transfer" />
-            </Row>
-            <Row label={`Still due by ${formatDate(latest.statement.dueDate)}`}>
-              <span className="inline-flex items-center gap-2">
-                {dueBadge}
-                <AmountText value={latest.remaining} kind="owed" />
-              </span>
-            </Row>
-            <Row label="Minimum due">
-              <span className="inline-flex items-center gap-2">
-                {latest.minimumIsEstimate ? <Badge tone="neutral">Estimate</Badge> : null}
-                <AmountText value={latest.minimumRemaining} kind="owed" />
-              </span>
-            </Row>
-          </dl>
-        ) : (
-          <p className="text-sm text-muted">
-            The first statement closes on the next statement day ({String(card.statementDay)}).
-          </p>
-        )}
-        <dl className="divide-y divide-rule">
-          <Row label="Unbilled (next statement)">
-            <AmountText value={summary.unbilled} kind="owed" />
-          </Row>
-          {summary.emiUnbilled > 0 ? (
-            <Row label="EMI still to be billed">
-              <AmountText value={summary.emiUnbilled} kind="owed" />
-            </Row>
-          ) : null}
-        </dl>
-      </section>
-
-      <section aria-labelledby="statements-heading" className="grid gap-1">
-        <h2 id="statements-heading" className="text-md">
-          Statements
-        </h2>
-        {statements.length === 0 ? <p className="text-sm text-muted">None yet.</p> : null}
-        <ul className="divide-y divide-rule">
-          {statements.map((s) => (
-            <li key={s.statement.id}>
-              <Link
-                to={`/cards/${String(cardId)}/statements/${String(s.statement.id)}`}
-                className="-mx-2 flex min-h-[var(--row-2)] items-center justify-between gap-3 rounded-inner px-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-              >
-                <span>
-                  <span className="block font-medium">{formatDate(s.statement.periodEnd)}</span>
-                  <span className="block text-sm text-muted">Due {formatDate(s.statement.dueDate)}</span>
-                </span>
-                <span className="grid justify-items-end gap-1">
-                  <AmountText value={s.totalDue} kind="owed" />
-                  {s.statement.reviewedAt === null && s.statement.id === statements[0]?.statement.id ? (
-                    <Badge tone="owed">To review</Badge>
-                  ) : null}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="emi-heading" className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="emi-heading" className="text-md">
-            EMIs
-          </h2>
-          <Link to={`/cards/${String(cardId)}/emi/new`} className={action}>
-            <Plus className="size-4" aria-hidden="true" />
-            Convert to EMI
-          </Link>
-        </div>
-        {plans.length === 0 ? <p className="text-sm text-muted">No EMI plans on this card.</p> : null}
-        <ul className="divide-y divide-rule">
-          {plans.map(({ plan, billedCount, principalRemaining }) => (
-            <li key={plan.id} className="flex min-h-[var(--row-2)] items-center justify-between gap-3 py-2">
-              <span>
-                <span className="block font-medium">{plan.description}</span>
-                <span className="block text-sm text-muted">
-                  {String(billedCount)} of {String(plan.months)} instalments billed
-                </span>
-              </span>
-              <span className="grid justify-items-end">
-                <AmountText value={principalRemaining} kind="owed" />
-                <span className="text-xs text-muted">left to bill</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="rewards-heading" className="grid gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="rewards-heading" className="text-md">
-            Reward points
-          </h2>
-          <Button
-            variant="secondary"
-            size="compact"
-            icon={<Gift className="size-4" aria-hidden="true" />}
-            onClick={() => {
-              setRewardOpen(true);
-            }}
-          >
-            Add points
-          </Button>
-        </div>
-        <p className="num font-display text-xl">{rewards.balance.toLocaleString('en-IN')} points</p>
-        <ul className="divide-y divide-rule text-sm">
-          {rewards.entries.slice(0, 5).map((e) => (
-            <li key={e.id} className="flex min-h-[var(--row-1)] items-center justify-between gap-3">
-              <span>
-                {formatDate(e.date)}
-                {e.note ? `, ${e.note}` : ''}
-              </span>
-              <span className="num">
-                {e.points > 0
-                  ? `+${e.points.toLocaleString('en-IN')}`
-                  : `\u2212${Math.abs(e.points).toLocaleString('en-IN')}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="history-heading" className="grid gap-2">
-        <h2 id="history-heading" className="text-md">
-          History
-        </h2>
-        <TransactionList
-          filter={{ accountId: cardId }}
-          emptyTitle="No transactions yet"
-          emptyText="Spends, payments and charges on this card appear here."
-        />
-      </section>
-
-      <div className="flex flex-wrap gap-2">
-        <Link to={`/accounts/${String(cardId)}/edit`} className={action}>
-          <Pencil className="size-4" aria-hidden="true" />
-          Edit card
-        </Link>
-        <Button
-          variant="secondary"
-          size="compact"
-          icon={
-            card.isActive ? (
-              <Archive className="size-4" aria-hidden="true" />
-            ) : (
-              <ArchiveRestore className="size-4" aria-hidden="true" />
-            )
-          }
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          disabled={!card.isActive}
           onClick={() => {
-            setConfirmArchive(true);
+            setPaying(true);
           }}
+          className={cn(quickAction, 'bg-accent text-accent-ink hover:bg-accent-hi disabled:opacity-55')}
         >
-          {card.isActive ? 'Archive' : 'Restore'}
-        </Button>
+          <CreditCard className="size-5 shrink-0" aria-hidden="true" />
+          <span className="max-w-full truncate">Pay bill</span>
+        </button>
+        <Link
+          to={`/transactions/new?type=card_charge&card=${String(cardId)}`}
+          className={cn(quickAction, 'bg-paper-3 hover:bg-rule')}
+        >
+          <Receipt className="size-5 shrink-0" aria-hidden="true" />
+          <span className="max-w-full truncate">Add charge</span>
+        </Link>
+        <Link
+          to={`/transactions/new?type=cashback&card=${String(cardId)}`}
+          className={cn(quickAction, 'bg-paper-3 hover:bg-rule')}
+        >
+          <RotateCcw className="size-5 shrink-0" aria-hidden="true" />
+          <span className="max-w-full truncate">Cashback</span>
+        </Link>
       </div>
+
+      <section className={cn(cardClass, 'grid gap-3 px-4 pb-4')}>
+        <Tabs label="Card sections" options={SECTIONS} value={section} onChange={setSection} />
+
+        {section === 'transactions' ? (
+          <div className="grid gap-3">
+            <dl className="divide-y divide-rule">
+              {latest ? (
+                <>
+                  <Row label={`Statement of ${formatDate(latest.statement.periodEnd)}`}>
+                    <AmountText value={latest.totalDue} kind="owed" />
+                  </Row>
+                  <Row label="Paid since">
+                    <AmountText value={latest.paid} kind="transfer" />
+                  </Row>
+                  <Row label={`Still due by ${formatDate(latest.statement.dueDate)}`}>
+                    <span className="inline-flex items-center gap-2">
+                      {dueBadge}
+                      <AmountText value={latest.remaining} kind="owed" />
+                    </span>
+                  </Row>
+                  <Row label="Minimum due">
+                    <span className="inline-flex items-center gap-2">
+                      {latest.minimumIsEstimate ? <Badge tone="neutral">Estimate</Badge> : null}
+                      <AmountText value={latest.minimumRemaining} kind="owed" />
+                    </span>
+                  </Row>
+                </>
+              ) : null}
+              <Row label="Unbilled (next statement)">
+                <AmountText value={summary.unbilled} kind="owed" />
+              </Row>
+              {summary.emiUnbilled > 0 ? (
+                <Row label="EMI still to be billed">
+                  <AmountText value={summary.emiUnbilled} kind="owed" />
+                </Row>
+              ) : null}
+            </dl>
+            <TransactionList
+              embedded
+              filter={{ accountId: cardId }}
+              emptyTitle="No transactions yet"
+              emptyText="Spends, payments and charges on this card appear here."
+            />
+          </div>
+        ) : null}
+
+        {section === 'statements' ? (
+          <div className="grid gap-1">
+            {statements.length === 0 ? (
+              <p className="py-2 text-sm text-muted">
+                No statement yet. The first one closes on the {ordinal(card.statementDay ?? 1)}.
+              </p>
+            ) : null}
+            <ul className="divide-y divide-rule">
+              {statements.map((s) => (
+                <li key={s.statement.id}>
+                  <Link
+                    to={`/cards/${String(cardId)}/statements/${String(s.statement.id)}`}
+                    className="-mx-2 flex min-h-[var(--row-2)] items-center justify-between gap-3 rounded-inner px-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                  >
+                    <span>
+                      <span className="block font-medium">{formatDate(s.statement.periodEnd)}</span>
+                      <span className="block text-sm text-muted">Due {formatDate(s.statement.dueDate)}</span>
+                    </span>
+                    <span className="grid justify-items-end gap-1">
+                      <AmountText value={s.totalDue} kind="owed" />
+                      {s.statement.reviewedAt === null && s.statement.id === statements[0]?.statement.id ? (
+                        <Badge tone="owed">To review</Badge>
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {section === 'emis' ? (
+          <div className="grid gap-2">
+            <Link
+              to={`/cards/${String(cardId)}/emi/new`}
+              className={cn(secondaryAction, 'justify-self-start')}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Convert to EMI
+            </Link>
+            {plans.length === 0 ? <p className="text-sm text-muted">No EMI plans on this card.</p> : null}
+            <ul className="divide-y divide-rule">
+              {plans.map(({ plan, billedCount, principalRemaining }) => (
+                <li
+                  key={plan.id}
+                  className="flex min-h-[var(--row-2)] items-center justify-between gap-3 py-2"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{plan.description}</span>
+                    <span className="block text-sm text-muted">
+                      {String(billedCount)} of {String(plan.months)} instalments billed
+                    </span>
+                  </span>
+                  <span className="grid justify-items-end">
+                    <AmountText value={principalRemaining} kind="owed" />
+                    <span className="text-xs text-muted">left to bill</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {section === 'rewards' ? (
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="num font-display text-xl">{rewards.balance.toLocaleString('en-IN')} points</p>
+              <Button
+                variant="secondary"
+                size="compact"
+                icon={<Gift className="size-4" aria-hidden="true" />}
+                onClick={() => {
+                  setRewardOpen(true);
+                }}
+              >
+                Add points
+              </Button>
+            </div>
+            {rewards.entries.length === 0 ? (
+              <p className="text-sm text-muted">No points recorded yet.</p>
+            ) : null}
+            <ul className="divide-y divide-rule text-sm">
+              {rewards.entries.slice(0, 20).map((e) => (
+                <li key={e.id} className="flex min-h-[var(--row-1)] items-center justify-between gap-3">
+                  <span>
+                    {formatDate(e.date)}
+                    {e.note ? `, ${e.note}` : ''}
+                  </span>
+                  <span className={cn('num', e.points > 0 ? 'text-income' : 'text-error')}>
+                    {e.points > 0
+                      ? `+${e.points.toLocaleString('en-IN')}`
+                      : `\u2212${Math.abs(e.points).toLocaleString('en-IN')}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </section>
 
       <ConfirmDialog
         open={confirmArchive}
-        title={card.isActive ? 'Archive this card?' : 'Restore this card?'}
+        title={card.isActive ? `Archive ${card.name}?` : `Restore ${card.name}?`}
         confirmLabel={card.isActive ? 'Archive card' : 'Restore card'}
+        busy={archiving}
         onCancel={() => {
           setConfirmArchive(false);
         }}
         onConfirm={() => {
+          setArchiving(true);
           services.accounts
             .setActive(card.id, !card.isActive)
             .then(() => {
@@ -329,6 +367,7 @@ export function CardDetailScreen() {
               setError('The card could not be changed. Try again.');
             })
             .finally(() => {
+              setArchiving(false);
               setConfirmArchive(false);
             });
         }}
@@ -337,6 +376,21 @@ export function CardDetailScreen() {
           ? `What you owe (${formatINR(summary.used)}) and its history stay. It can't be used for new transactions until you restore it.`
           : 'It can be used for new transactions again.'}
       </ConfirmDialog>
+
+      {paying ? (
+        <PayBillSheet
+          card={card}
+          due={latest && latest.remaining > 0 ? latest.remaining : summary.used}
+          onClose={() => {
+            setPaying(false);
+          }}
+          onPaid={() => {
+            setPaying(false);
+            changed();
+            showSnackbar({ text: 'Bill payment recorded' });
+          }}
+        />
+      ) : null}
 
       {rewardOpen ? (
         <RewardSheet

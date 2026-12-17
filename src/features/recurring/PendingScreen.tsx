@@ -13,6 +13,7 @@ import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
 import { monthName, monthOf } from '@/domain/budgets/budget';
 import type { PendingView } from '@/services/recurring-service';
+import { formatINR } from '@/domain/money/money';
 import { formatDate, todayLocal } from '@/utils/dates';
 import { RECURRING_TYPE_LABEL } from './labels';
 
@@ -32,6 +33,8 @@ export function PendingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [skipOlder, setSkipOlder] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  // Confirm and Skip run only after a second, explicit tap (owner's decision, December 2026).
+  const [asking, setAsking] = useState<{ p: PendingView; kind: 'confirm' | 'skip' } | null>(null);
   const thisMonth = `${monthOf(todayLocal())}-01`;
 
   const act = async (p: PendingView, kind: 'confirm' | 'skip') => {
@@ -103,7 +106,9 @@ export function PendingScreen() {
                   loading={busyId === p.id}
                   loadingLabel="Saving"
                   disabled={busyId !== null}
-                  onClick={() => void act(p, 'confirm')}
+                  onClick={() => {
+                    setAsking({ p, kind: 'confirm' });
+                  }}
                   aria-label={`Confirm ${p.rule.name} due ${formatDate(p.dueDate)}`}
                 >
                   Confirm
@@ -121,7 +126,9 @@ export function PendingScreen() {
                   variant="text"
                   icon={<SkipForward className="size-4" aria-hidden="true" />}
                   disabled={busyId !== null}
-                  onClick={() => void act(p, 'skip')}
+                  onClick={() => {
+                    setAsking({ p, kind: 'skip' });
+                  }}
                   aria-label={`Skip ${p.rule.name} due ${formatDate(p.dueDate)}`}
                 >
                   Skip
@@ -142,6 +149,34 @@ export function PendingScreen() {
           Skip all before {monthName(monthOf(todayLocal()))}
         </Button>
       ) : null}
+      <ConfirmDialog
+        open={asking !== null}
+        title={
+          asking
+            ? asking.kind === 'confirm'
+              ? `Confirm ${asking.p.rule.name}?`
+              : `Skip ${asking.p.rule.name}?`
+            : ''
+        }
+        confirmLabel={asking?.kind === 'skip' ? 'Skip entry' : 'Confirm entry'}
+        destructive={asking?.kind === 'skip'}
+        busy={busyId !== null}
+        onCancel={() => {
+          setAsking(null);
+        }}
+        onConfirm={() => {
+          if (!asking || busyId !== null) return;
+          void act(asking.p, asking.kind).finally(() => {
+            setAsking(null);
+          });
+        }}
+      >
+        {asking
+          ? asking.kind === 'confirm'
+            ? `${formatINR(asking.p.rule.amount)} due ${formatDate(asking.p.dueDate)} will be recorded as it is and counted in your balances.`
+            : `The entry due ${formatDate(asking.p.dueDate)} will not be recorded. Your balances do not change.`
+          : null}
+      </ConfirmDialog>
       <ConfirmDialog
         open={skipOlder}
         title={`Skip ${String(older)} older ${older === 1 ? 'entry' : 'entries'}?`}

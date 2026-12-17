@@ -72,13 +72,39 @@ export function nextReminderDate(reminder: ReminderOccurrenceInput): LedgerDate 
 }
 
 /**
- * A notification to show at 9:00 on `date`. Text is always generic: never an amount, a name,
- * an account or a merchant (MASTER_REQUIREMENTS §18: no sensitive financial data in notifications).
+ * A notification to show at 9:00 on `date`, in full: names and amounts are shown (owner's
+ * decision, December 2026, replacing MASTER_REQUIREMENTS §18's generic text). `to` is the screen a
+ * tap opens.
  */
 export interface PlannedNotification {
   date: LedgerDate;
   title: string;
   body: string;
+  to: string;
+}
+
+/** A card bill still owed. */
+export interface CardBillInput {
+  cardId: number;
+  name: string;
+  dueDate: LedgerDate;
+  /** What is left to pay, in paise. */
+  amount: number;
+}
+
+/** A recurring entry that will be created on `date` for the person to review. */
+export interface RecurringInput {
+  ruleId: number;
+  name: string;
+  date: LedgerDate;
+  amount: number;
+}
+
+export interface ReminderInput extends ReminderOccurrenceInput {
+  id: number;
+  title: string;
+  notes: string | null;
+  daysBefore: number;
 }
 
 export interface PlanInput {
@@ -86,66 +112,75 @@ export interface PlanInput {
   /** How far ahead to schedule, in days. */
   horizonDays?: number;
   preferences: NotificationPreferences;
-  /** Due dates of card bills still owed. */
-  cardDueDates: LedgerDate[];
-  /** The next due date of each enabled recurring rule. */
-  recurringDates: LedgerDate[];
-  reminders: (ReminderOccurrenceInput & { daysBefore: number })[];
+  cardBills: CardBillInput[];
+  recurring: RecurringInput[];
+  reminders: ReminderInput[];
+  /** Formats paise as rupees for the text ("₹12,000.00"). */
+  formatAmount: (paise: number) => string;
+  /** Formats a date for the text ("20 Dec 2026"). */
+  formatDay: (date: LedgerDate) => string;
 }
 
 function inDays(n: number): string {
   return n === 1 ? 'tomorrow' : `in ${String(n)} days`;
 }
 
-/** Every notification to schedule from today, sorted by date, at most one per kind and date. */
+/** Every notification to schedule from today, sorted by date; one per item and date. */
 export function planNotifications(input: PlanInput): PlannedNotification[] {
-  const { today, preferences: p } = input;
+  const { today, preferences: p, formatAmount: money, formatDay: day } = input;
   if (!p.enabled) return [];
   const until = dayjs(today)
     .add(input.horizonDays ?? 60, 'day')
     .format('YYYY-MM-DD');
   const byKey = new Map<string, PlannedNotification>();
-  const add = (date: LedgerDate, kind: string, title: string, body: string) => {
-    if (date < today || date > until) return;
-    const key = `${kind}|${date}`;
-    if (!byKey.has(key)) byKey.set(key, { date, title, body });
+  const add = (key: string, n: PlannedNotification) => {
+    if (n.date < today || n.date > until) return;
+    if (!byKey.has(`${key}|${n.date}`)) byKey.set(`${key}|${n.date}`, n);
   };
   const before = (date: LedgerDate, days: number) => dayjs(date).subtract(days, 'day').format('YYYY-MM-DD');
 
   if (p.cardDue) {
-    for (const due of input.cardDueDates) {
+    for (const bill of input.cardBills) {
+      const to = `/cards/${String(bill.cardId)}`;
       if (p.cardDaysBefore > 0)
-        add(
-          before(due, p.cardDaysBefore),
-          'card-early',
-          'Card payment due',
-          `A card payment is due ${inDays(p.cardDaysBefore)}.`,
-        );
-      add(due, 'card', 'Card payment due', 'A card payment is due today.');
+        add(`card-early-${String(bill.cardId)}`, {
+          date: before(bill.dueDate, p.cardDaysBefore),
+          title: `${bill.name} bill due ${inDays(p.cardDaysBefore)}`,
+          body: `${money(bill.amount)} to pay by ${day(bill.dueDate)}.`,
+          to,
+        });
+      add(`card-${String(bill.cardId)}`, {
+        date: bill.dueDate,
+        title: `${bill.name} bill due today`,
+        body: `${money(bill.amount)} to pay today.`,
+        to,
+      });
     }
   }
   if (p.recurring) {
-    for (const date of input.recurringDates)
-      add(
-        date,
-        'recurring',
-        'Recurring entry to review',
-        'A recurring entry is due today. Open the app to review it.',
-      );
+    for (const r of input.recurring)
+      add(`recurring-${String(r.ruleId)}`, {
+        date: r.date,
+        title: `${r.name}: ${money(r.amount)} to review`,
+        body: 'Due today. Tap to confirm, edit or skip it.',
+        to: '/transactions/pending',
+      });
   }
   if (p.reminders) {
     for (const r of input.reminders) {
+      const to = `/settings/reminders/${String(r.id)}`;
+      const notes = r.notes ? ` ${r.notes}` : '';
       for (let i = 0; i < 400; i += 1) {
         const due = reminderOccurrence(r, i);
         if (due > until) break;
         if (r.daysBefore > 0)
-          add(
-            before(due, r.daysBefore),
-            'reminder-early',
-            'Reminder',
-            `You have a reminder ${inDays(r.daysBefore)}.`,
-          );
-        add(due, 'reminder', 'Reminder', 'You have a reminder today.');
+          add(`reminder-early-${String(r.id)}`, {
+            date: before(due, r.daysBefore),
+            title: r.title,
+            body: `Due ${inDays(r.daysBefore)}, ${day(due)}.${notes}`,
+            to,
+          });
+        add(`reminder-${String(r.id)}`, { date: due, title: r.title, body: `Due today.${notes}`, to });
         if (r.repeat === 'none') break;
       }
     }
@@ -155,7 +190,20 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
   );
 }
 
-export const BUDGET_NOTIFICATION = {
-  warning: { title: 'Budget warning', body: 'A budget has reached its warning level.' },
-  exceeded: { title: 'Budget exceeded', body: 'A budget has been exceeded this month.' },
-} as const;
+/** The notification for a budget that reached its warning level or was exceeded, in full. */
+export function budgetNotification(
+  line: { name: string; spent: number; budget: number; percent: number; level: 'warning' | 'exceeded' },
+  money: (paise: number) => string,
+): { title: string; body: string; to: string } {
+  return line.level === 'exceeded'
+    ? {
+        title: `${line.name} budget exceeded`,
+        body: `${money(line.spent)} spent of ${money(line.budget)}, over by ${money(line.spent - line.budget)}.`,
+        to: '/reports/budgets',
+      }
+    : {
+        title: `${line.name} budget at ${String(line.percent)}%`,
+        body: `${money(line.spent)} spent of ${money(line.budget)}; ${money(line.budget - line.spent)} left.`,
+        to: '/reports/budgets',
+      };
+}

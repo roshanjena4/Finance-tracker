@@ -37,7 +37,7 @@ describe('budget screens', () => {
     });
     renderApp(f.security, '/reports/budgets');
     expect(await screen.findByText(`No budget for ${monthName(month)}`)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: `Start from ${monthName(lastMonth)}` }));
+    await userEvent.click(screen.getByRole('link', { name: 'Copy last month' }));
     expect(await screen.findByText(/Filled in from/)).toBeInTheDocument();
     // Nothing is saved yet.
     expect((await budgets.plan(month)).categories).toEqual([]);
@@ -51,6 +51,35 @@ describe('budget screens', () => {
         { categoryId: f.ids.food, amount: 600_000, warningPercent: 80 },
       ]);
     });
+  });
+
+  it('shows unbudgeted spend and lets an unbudgeted category get a limit in one tap', async () => {
+    const f = await createFinance();
+    await new BudgetService(f.db).saveMonth(month, {
+      overall: null,
+      categories: [{ categoryId: f.ids.transport, amount: 100_000, warningPercent: 80 }],
+    });
+    for (const [categoryId, amount] of [
+      [f.ids.food, 9_900],
+      [f.ids.transport, 5_000],
+    ] as const)
+      await f.transactions.create({
+        type: 'expense',
+        date: todayLocal(),
+        amount,
+        accountId: f.ids.sbi,
+        categoryId,
+        paymentMethodId: f.ids.gpay,
+      });
+    renderApp(f.security, '/reports/budgets');
+    expect(await screen.findByText('Unbudgeted spend')).toBeInTheDocument();
+    // Only the food spending has no category budget.
+    expect(screen.getByText('Unbudgeted spend').parentElement).toHaveTextContent('₹99.00');
+    const unbudgeted = screen.getByRole('region', { name: 'Unbudgeted categories' });
+    expect(unbudgeted).toHaveTextContent('Food & Dining');
+    await userEvent.click(within(unbudgeted).getByRole('link', { name: 'Set a limit for Food & Dining' }));
+    expect(await screen.findByLabelText(/^Budget for Food & Dining/)).toHaveValue('');
+    expect(screen.getByLabelText(/^Budget for Transportation/)).toHaveValue('1,000');
   });
 
   it('shows spending against the budget with words, not colour alone', async () => {
@@ -96,6 +125,15 @@ describe('recurring screens', () => {
     await userEvent.click(await screen.findByRole('link', { name: /1 recurring entry to review/ }));
     expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000);
     await userEvent.click(await screen.findByRole('button', { name: /^Confirm Room rent/ }));
+    // A modal asks first; Cancel leaves everything as it was.
+    let dialog = await screen.findByRole('alertdialog', { name: 'Confirm Room rent?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000);
+    expect(await recurring.pendingCount()).toBe(1);
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Confirm Room rent/ }));
+    dialog = await screen.findByRole('alertdialog', { name: 'Confirm Room rent?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm entry' }));
     await waitFor(async () => {
       expect(await balanceOf(f, f.ids.sbi)).toBe(3_500_000);
     });
@@ -126,6 +164,9 @@ describe('recurring screens', () => {
     await userEvent.clear(amount);
     await userEvent.type(amount, '2345');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Confirm Electricity?' });
+    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm entry' }));
     await waitFor(async () => {
       expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 - 234_500);
     });

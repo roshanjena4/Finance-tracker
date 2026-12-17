@@ -24,7 +24,7 @@ export function ChartFrame({
   legend?: LegendItem[];
   table: ReactNode;
   children: ReactNode;
-  className?: string;
+  className?: string | undefined;
 }) {
   const [showTable, setShowTable] = useState(false);
   const id = useId();

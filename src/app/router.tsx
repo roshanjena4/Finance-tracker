@@ -1,9 +1,8 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import type { RouteMeta } from '@/constants/navigation';
 import { AccountDetailScreen } from '@/features/accounts/AccountDetailScreen';
 import { AccountFormScreen } from '@/features/accounts/AccountFormScreen';
-import { AccountsScreen } from '@/features/accounts/AccountsScreen';
 import { LoanDetailScreen } from '@/features/loans/LoanDetailScreen';
 import { LoanFormScreen } from '@/features/loans/LoanFormScreen';
 import { BudgetFormScreen } from '@/features/budgets/BudgetFormScreen';
@@ -13,7 +12,7 @@ import { RecurringRuleDetailScreen } from '@/features/recurring/RecurringRuleDet
 import { RecurringRuleFormScreen } from '@/features/recurring/RecurringRuleFormScreen';
 import { RecurringRulesScreen } from '@/features/recurring/RecurringRulesScreen';
 import { ReminderFormScreen } from '@/features/reminders/ReminderFormScreen';
-import { RemindersScreen } from '@/features/reminders/RemindersScreen';
+import { NotificationSettingsScreen } from '@/features/reminders/NotificationSettingsScreen';
 import { CardDetailScreen } from '@/features/cards/CardDetailScreen';
 import { EmiPlanFormScreen } from '@/features/cards/EmiPlanFormScreen';
 import { StatementScreen } from '@/features/cards/StatementScreen';
@@ -25,13 +24,14 @@ import { HomeScreen } from '@/features/dashboard/HomeScreen';
 import { EventFormScreen } from '@/features/investments/EventFormScreen';
 import { InvestmentDetailScreen } from '@/features/investments/InvestmentDetailScreen';
 import { InvestmentFormScreen } from '@/features/investments/InvestmentFormScreen';
-import { InvestmentsScreen } from '@/features/investments/InvestmentsScreen';
 import { IpoDetailScreen } from '@/features/investments/IpoDetailScreen';
 import { IpoFormScreen } from '@/features/investments/IpoFormScreen';
 import { NotFoundScreen } from '@/features/NotFoundScreen';
+import { NotificationsScreen } from '@/features/notifications/NotificationsScreen';
+import { AccountsRedirect, InvestmentsRedirect } from '@/features/wealth/LegacyRedirects';
+import { WealthScreen } from '@/features/wealth/WealthScreen';
 import { ReportsScreen } from '@/features/reports/ReportsScreen';
 import { AboutScreen } from '@/features/settings/AboutScreen';
-import { AppearanceScreen } from '@/features/settings/AppearanceScreen';
 import { BackupScreen } from '@/features/settings/BackupScreen';
 import { ChangePinScreen } from '@/features/settings/ChangePinScreen';
 import { SecurityScreen } from '@/features/settings/SecurityScreen';
@@ -55,7 +55,14 @@ export const routes: RouteObject[] = [
         element: <TransactionFormScreen />,
         handle: meta('Edit transaction', true),
       },
-      { path: 'accounts', element: <AccountsScreen />, handle: meta('Accounts') },
+      { path: 'wealth', element: <WealthScreen />, handle: meta('Wealth') },
+      { path: 'accounts', element: <AccountsRedirect /> },
+      { path: 'notifications', element: <NotificationsScreen />, handle: meta('Reminders', true) },
+      {
+        path: 'notifications/settings',
+        element: <NotificationSettingsScreen />,
+        handle: meta('Notification settings', true),
+      },
       { path: 'accounts/new', element: <AccountFormScreen />, handle: meta('New account', true) },
       { path: 'accounts/:id', element: <AccountDetailScreen />, handle: meta('Account', true) },
       { path: 'accounts/:id/edit', element: <AccountFormScreen />, handle: meta('Edit account', true) },
@@ -68,7 +75,7 @@ export const routes: RouteObject[] = [
         handle: meta('Statement', true),
       },
       { path: 'cards/:id/emi/new', element: <EmiPlanFormScreen />, handle: meta('Convert to EMI', true) },
-      { path: 'investments', element: <InvestmentsScreen />, handle: meta('Investments') },
+      { path: 'investments', element: <InvestmentsRedirect /> },
       { path: 'investments/new', element: <InvestmentFormScreen />, handle: meta('New investment', true) },
       { path: 'investments/ipo/new', element: <IpoFormScreen />, handle: meta('New IPO application', true) },
       { path: 'investments/ipo/:id', element: <IpoDetailScreen />, handle: meta('IPO', true) },
@@ -106,8 +113,8 @@ export const routes: RouteObject[] = [
       },
       { path: 'reports/budgets', element: <BudgetsScreen />, handle: meta('Budgets', true) },
       { path: 'reports/budgets/edit', element: <BudgetFormScreen />, handle: meta('Set budgets', true) },
-      { path: 'settings', element: <SettingsScreen />, handle: meta('Settings', true) },
-      { path: 'settings/appearance', element: <AppearanceScreen />, handle: meta('Appearance', true) },
+      { path: 'settings', element: <SettingsScreen />, handle: meta('Settings') },
+      { path: 'settings/appearance', element: <Navigate to="/settings" replace /> },
       { path: 'settings/categories', element: <CategoriesScreen />, handle: meta('Categories', true) },
       {
         path: 'settings/payment-methods',
@@ -134,7 +141,7 @@ export const routes: RouteObject[] = [
         element: <RecurringRuleFormScreen />,
         handle: meta('Edit recurring rule', true),
       },
-      { path: 'settings/reminders', element: <RemindersScreen />, handle: meta('Reminders', true) },
+      { path: 'settings/reminders', element: <Navigate to="/notifications" replace /> },
       { path: 'settings/reminders/new', element: <ReminderFormScreen />, handle: meta('New reminder', true) },
       { path: 'settings/reminders/:id', element: <ReminderFormScreen />, handle: meta('Reminder', true) },
       { path: 'settings/backup', element: <BackupScreen />, handle: meta('Backup & restore', true) },

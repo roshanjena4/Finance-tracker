@@ -1,21 +1,28 @@
-import { ArrowLeft, Lock, Settings } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowLeft, Bell } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useSecurity } from '@/app/security/security-context';
 import { IconButton } from '@/components/common/IconButton';
 import { cn } from '@/utils/cn';
+import { HeaderMenu } from './HeaderMenu';
+import type { HeaderMenuItem, ScreenHeader } from './screen-chrome';
 
 export interface TopBarProps {
   title: string;
   back?: boolean;
-  /** Screen-specific actions (Search, …) shown before Settings. */
-  actions?: ReactNode;
-  showSettings?: boolean;
+  /** The screen's ⋮ actions (Edit, Archive…), when it has any. */
+  menu?: readonly HeaderMenuItem[] | undefined;
+  /** How many notifications need attention; shows a dot on the bell. */
+  alerts?: number;
+  /** One screen-specific icon action before the bell. */
+  action?: ScreenHeader['action'];
 }
 
-export function TopBar({ title, back = false, actions, showSettings = true }: TopBarProps) {
+/**
+ * The header: back arrow on pushed screens, the screen's name, its ⋮ menu if any, and the
+ * notifications bell (owner's decision, December 2026: no other header actions).
+ */
+export function TopBar({ title, back = false, menu, alerts = 0, action }: TopBarProps) {
   const navigate = useNavigate();
-  const { lock } = useSecurity();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -32,7 +39,7 @@ export function TopBar({ title, back = false, actions, showSettings = true }: To
   return (
     <header
       className={cn(
-        'pt-safe sticky top-0 z-[var(--z-sticky)] bg-paper [view-transition-name:top-bar] transition-[background-color,box-shadow] duration-[var(--dur-short)]',
+        'pt-safe sticky top-0 z-[var(--z-sticky)] bg-paper transition-[background-color,box-shadow] duration-[var(--dur-short)]',
         scrolled && 'glass',
       )}
     >
@@ -49,25 +56,27 @@ export function TopBar({ title, back = false, actions, showSettings = true }: To
           </IconButton>
         ) : null}
         <h1 className="min-w-0 flex-1 truncate text-lg">{title}</h1>
-        {actions}
-        <IconButton
-          label="Lock now"
-          onClick={() => {
-            void lock();
-          }}
-        >
-          <Lock className="size-6" aria-hidden="true" />
-        </IconButton>
-        {showSettings ? (
-          <IconButton
-            label="Settings"
-            onClick={() => {
-              void navigate('/settings');
-            }}
-          >
-            <Settings className="size-6" aria-hidden="true" />
+        {action ? (
+          <IconButton label={action.label} onClick={action.onSelect}>
+            {action.icon}
           </IconButton>
         ) : null}
+        {menu && menu.length > 0 ? <HeaderMenu items={menu} /> : null}
+        <IconButton
+          label={alerts > 0 ? `Notifications, ${String(alerts)} need attention` : 'Notifications'}
+          className="relative"
+          onClick={() => {
+            void navigate('/notifications');
+          }}
+        >
+          <Bell className="size-6" aria-hidden="true" />
+          {alerts > 0 ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-2.5 right-2.5 size-2.5 rounded-pill bg-error ring-2 ring-paper"
+            />
+          ) : null}
+        </IconButton>
       </div>
     </header>
   );

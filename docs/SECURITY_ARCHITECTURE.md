@@ -8,12 +8,17 @@ Decisions made by the product owner on 14 December 2026:
 - **Auto-lock:** after 30 seconds in the background.
 - **Lockout:** 5 free attempts, then rising waits. It never deletes data.
 
+## Owner decisions that change MASTER_REQUIREMENTS §18 (December 2026)
+
+- **Notifications show full details.** Titles and bodies name the card, entry or reminder and the amount (for example "SBI Gold bill due today — ₹12,000.00 to pay today."), on the in-app Notifications screen and in Android's notification shade. This replaces "No sensitive financial data in notifications". Consequence: anyone who sees the lock screen can read them. Android's own setting (Settings › Notifications › "Sensitive notifications" / lock-screen content) can still hide them on the lock screen.
+- **No manual lock button.** The app still locks after 30 s in the background and when it is closed. This replaces "Manual lock button".
+
 ## 1. What is protected, and from whom
 
 | Threat | Protection |
 | --- | --- |
 | Someone copies the app's files off the phone (backup, USB, forensic image without the Keystore) | The database is SQLCipher AES-256. Its key is held under a hardware-backed Android Keystore key that cannot be exported. Attachments are AES-256-GCM. Android Auto Backup and device transfer are disabled. |
-| Someone picks up the unlocked phone | 6-digit PIN, auto-lock after 30 s in the background, lock on close, manual Lock button |
+| Someone picks up the unlocked phone | 6-digit PIN, auto-lock after 30 s in the background, lock on close. (The manual Lock button was removed at the owner's request, December 2026.) |
 | Someone guesses the PIN | Lockout waits that survive restarts and resist the clock being moved backwards. The verifier is slow (PBKDF2, 600,000 iterations) and lives inside the encrypted database. |
 | Someone looks over a shoulder or at recent apps | FLAG_SECURE on the whole window (no screenshots, recordings or recent-apps preview), and a privacy cover while backgrounded. **Testing phase:** debug (debuggable) builds leave FLAG_SECURE off so screens can be captured for bug reports; a release build is never debuggable, so it always has FLAG_SECURE (`MainActivity.java`) |
 | A malicious page or script inside the app | Production CSP: own files only; the one inline script is allowed by its SHA-256 hash. No INTERNET permission in release builds. |
@@ -125,7 +130,7 @@ Each item has to be confirmed on a real Android phone (Android 7 or later; ideal
 7. Safe areas look right with edge-to-edge layout on Android 15 and later.
 8. PBKDF2 at 600,000 iterations takes about 1 second or less on a mid-range phone. If it's much slower, lower it in a new migration-safe way: the iteration count is stored per verifier.
 9. Encrypted attachments write and read through `@capacitor/filesystem` in `Directory.Data`.
-10. Notifications (Phase 7): turning on Allow notifications shows Android 13+'s permission prompt; scheduled notifications appear at 9:00 with generic text only, survive a reboot, and nothing appears when notifications are off or blocked. The plugin is asked for inexact alarms, so it never opens the "Alarms & reminders" settings screen.
+10. Notifications (Phase 7; full text since December 2026): turning on Allow notifications shows Android 13+'s permission prompt; scheduled notifications appear at 9:00 with the item's name and amount, a tap opens its screen after the PIN, survive a reboot, and nothing appears when notifications are off or blocked. The plugin is asked for inexact alarms, so it never opens the "Alarms & reminders" settings screen.
 11. Exports (Phase 8): after the warning, the share sheet opens with the file; it can be saved to Files or sent; the temporary copy in the cache folder is gone after the next export and after unlocking. PDFs show ₹ and Indian grouping correctly.
 12. Backups (Phase 9, Save-as since December 2026): a backup saved to Downloads, a phone folder, Google Drive and a USB drive through Android's Save screen, with the right confirmation message; backing out saves nothing; picking the file back with the system file picker (the WebView's file chooser); a restore on a second phone using the recovery key; and timing for a backup with many photo attachments (everything is held in memory while the file is made).
 13. Release permissions (Phase 10): run `aapt dump permissions app-release.apk` (or check the merged manifest in Android Studio). It must not list INTERNET or SCHEDULE_EXACT_ALARM (removed with `tools:node="remove"`; reminders use inexact alarms). The FileProvider exposes only `cache/exports/`.

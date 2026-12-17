@@ -8,7 +8,8 @@ describe('decideBackAction', () => {
     expect(decideBackAction('/', false, false)).toBe('exit');
   });
   it('returns to Home from another tab root', () => {
-    expect(decideBackAction('/accounts', false, true)).toBe('home');
+    expect(decideBackAction('/wealth', false, true)).toBe('home');
+    expect(decideBackAction('/settings', false, true)).toBe('home');
   });
   it('goes back in history from a pushed screen', () => {
     expect(decideBackAction('/settings/appearance', false, true)).toBe('history');

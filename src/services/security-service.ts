@@ -24,6 +24,8 @@ import {
   openKeyEscrow,
   type KeyEscrow,
 } from '@/infrastructure/crypto/key-escrow';
+import { SettingsRepository } from '@/infrastructure/database/repositories/settings-repository';
+import { AUTO_LOCK_AFTER_MS, AUTO_LOCK_OPTIONS, parseAutoLock } from '@/domain/security/auto-lock';
 import { generateRecoveryKey, parseRecoveryKey } from '@/infrastructure/crypto/recovery-key';
 import type { SqlDriver } from '@/infrastructure/database/driver';
 import { MIGRATIONS } from '@/infrastructure/database/migrations';
@@ -35,6 +37,9 @@ import {
   type PinRecord,
 } from '@/infrastructure/database/repositories/security-repository';
 import type { Platform } from '@/infrastructure/platform/platform';
+
+/** Settings key for the auto-lock time, in milliseconds. */
+const AUTO_LOCK_KEY = 'security.autoLockMs';
 
 /** The escrow file: the database key sealed under the recovery key. */
 export const ESCROW_FILE = 'key-escrow.json';
@@ -109,6 +114,28 @@ export class SecurityService {
   /** Private file storage (encrypted attachments). */
   get files(): Platform['files'] {
     return this.platform.files;
+  }
+
+  /**
+   * How long the app may stay in the background before it locks. Kept in the encrypted database
+   * (so it cannot be changed without unlocking) and held in memory while unlocked, for AppLifecycle.
+   */
+  private autoLockMs = AUTO_LOCK_AFTER_MS;
+
+  get autoLockAfterMs(): number {
+    return this.autoLockMs;
+  }
+
+  private async loadAutoLock(): Promise<void> {
+    if (!this.driver) return;
+    this.autoLockMs = parseAutoLock(await new SettingsRepository(this.driver).get(AUTO_LOCK_KEY));
+  }
+
+  async setAutoLockAfter(ms: number): Promise<void> {
+    if (!AUTO_LOCK_OPTIONS.some((o) => o.value === ms))
+      throw new SecurityError('Choose one of the offered times.');
+    await new SettingsRepository(this.database).set(AUTO_LOCK_KEY, String(ms), this.iso());
+    this.autoLockMs = ms;
   }
 
   get notifications(): Platform['notifications'] {
@@ -343,6 +370,7 @@ export class SecurityService {
     if (await this.pinMatches(pin, record)) {
       await security.saveLockout(NO_LOCKOUT, this.iso());
       this.unlocked = true;
+      await this.loadAutoLock();
       return { ok: true };
     }
 
@@ -441,6 +469,7 @@ export class SecurityService {
       await new AuditLogRepository(tx).append('security.pin_reset_with_recovery_key', now);
     });
     this.unlocked = true;
+    await this.loadAutoLock();
     return { ok: true };
   }
 

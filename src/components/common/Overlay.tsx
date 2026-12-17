@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { pushBackHandler } from '@/app/back-stack';
 import { cn } from '@/utils/cn';
-import { Button } from './Button';
+import { Spinner } from './Spinner';
 import { IconButton } from './IconButton';
 
 interface ModalBaseProps {
@@ -103,27 +103,44 @@ export function ConfirmDialog({
       labelledBy={titleId}
       describedBy={bodyId}
       role="alertdialog"
-      className="fixed inset-0 m-auto h-fit w-[min(calc(100%-2rem),360px)]"
+      className="fixed inset-0 m-auto h-fit w-[min(calc(100%-2rem),380px)]"
     >
-      <div className="grid gap-4 rounded-card bg-paper-2 p-6 shadow-raised">
-        <h2 id={titleId} className="text-md">
-          {title}
-        </h2>
-        <div id={bodyId} className="text-sm text-ink-2">
-          {children}
+      <div className="grid gap-5 rounded-sheet bg-paper-2 p-6 shadow-raised motion-safe:animate-[rise-in_var(--dur-short)_var(--ease-out)_backwards]">
+        <div className="grid gap-2">
+          <h2 id={titleId} className="text-md font-semibold">
+            {title}
+          </h2>
+          <div id={bodyId} className="text-sm text-ink-2">
+            {children}
+          </div>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" size="compact" onClick={onCancel} disabled={busy}>
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={destructive ? 'danger-fill' : 'primary'}
-            size="compact"
+        {/* Stacked, full width: the action first, then Cancel (reference: docs/Images/confirm-model.png). */}
+        <div className="grid gap-3">
+          <button
+            type="button"
             onClick={onConfirm}
-            loading={busy}
+            disabled={busy}
+            aria-busy={busy || undefined}
+            className={cn(
+              'inline-flex min-h-[var(--control-h)] items-center justify-center gap-2 rounded-pill px-6 font-semibold',
+              'transition-[background-color,transform] duration-[var(--dur-micro)] active:scale-[0.98]',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-wait disabled:opacity-70',
+              destructive
+                ? 'bg-paper-3 text-error hover:bg-error-tint'
+                : 'bg-accent text-accent-ink hover:bg-accent-hi',
+            )}
           >
+            {busy ? <Spinner /> : null}
             {confirmLabel}
-          </Button>
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="min-h-[var(--control-h)] rounded-pill bg-paper-3 px-6 font-medium text-ink transition-[background-color,transform] duration-[var(--dur-micro)] hover:bg-rule active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-55"
+          >
+            {cancelLabel}
+          </button>
         </div>
       </div>
     </ModalBase>

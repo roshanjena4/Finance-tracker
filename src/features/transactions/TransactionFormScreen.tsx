@@ -32,6 +32,7 @@ import {
   isAttachmentMimeType,
 } from '@/services/attachment-service';
 import type { TransactionDetail } from '@/services/transaction-service';
+import { formatDate } from '@/utils/dates';
 import { cn } from '@/utils/cn';
 import { todayLocal } from '@/utils/dates';
 import { transactionFormSchema, type FormType, type TransactionFormValues } from './transaction-form-schema';
@@ -402,48 +403,59 @@ function TransactionForm({
     else void navigate('/transactions', { replace: true });
   };
 
+  // A recurring entry under review is confirmed only after a second, explicit tap (owner's
+  // decision, December 2026), including when the review was opened from a notification.
+  const [confirming, setConfirming] = useState<TransactionFormValues | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const save = async (values: TransactionFormValues) => {
+    setSaveError(null);
+    try {
+      const input = toInput(values, refundOf);
+      let savedId: number;
+      if (existing) {
+        await services.transactions.update(existing.transaction.id, input);
+        savedId = existing.transaction.id;
+      } else if (pending) {
+        savedId = await services.recurring.confirm(pending.id, input);
+      } else {
+        savedId = await services.transactions.create(input);
+      }
+      let attachFailed = 0;
+      for (const file of files) {
+        try {
+          await services.transactions.attach(savedId, new Uint8Array(await file.arrayBuffer()), file.type);
+        } catch {
+          attachFailed += 1;
+        }
+      }
+      changed();
+      showSnackbar({
+        text:
+          attachFailed > 0
+            ? `Saved. ${String(attachFailed)} attachment could not be added.`
+            : existing
+              ? 'Transaction updated'
+              : pending
+                ? `${pending.name} confirmed`
+                : 'Transaction saved',
+        action: { label: 'View', onAction: () => void navigate(`/transactions/${String(savedId)}`) },
+      });
+      leave();
+    } catch (error) {
+      setSaveError(
+        error instanceof Error && error.name.endsWith('Error') && error.message
+          ? error.message
+          : 'The transaction could not be saved. Try again.',
+      );
+    }
+  };
+
   const onSubmit = handleSubmit(
     async (values) => {
-      setSaveError(null);
-      try {
-        const input = toInput(values, refundOf);
-        let savedId: number;
-        if (existing) {
-          await services.transactions.update(existing.transaction.id, input);
-          savedId = existing.transaction.id;
-        } else if (pending) {
-          savedId = await services.recurring.confirm(pending.id, input);
-        } else {
-          savedId = await services.transactions.create(input);
-        }
-        let attachFailed = 0;
-        for (const file of files) {
-          try {
-            await services.transactions.attach(savedId, new Uint8Array(await file.arrayBuffer()), file.type);
-          } catch {
-            attachFailed += 1;
-          }
-        }
-        changed();
-        showSnackbar({
-          text:
-            attachFailed > 0
-              ? `Saved. ${String(attachFailed)} attachment could not be added.`
-              : existing
-                ? 'Transaction updated'
-                : pending
-                  ? `${pending.name} confirmed`
-                  : 'Transaction saved',
-          action: { label: 'View', onAction: () => void navigate(`/transactions/${String(savedId)}`) },
-        });
-        leave();
-      } catch (error) {
-        setSaveError(
-          error instanceof Error && error.name.endsWith('Error') && error.message
-            ? error.message
-            : 'The transaction could not be saved. Try again.',
-        );
-      }
+      // Card bill payments move money between accounts: they are confirmed too.
+      if (pending || (!existing && values.type === 'card_payment')) setConfirming(values);
+      else await save(values);
     },
     (errors) => {
       const first = (
@@ -895,6 +907,32 @@ function TransactionForm({
         </Button>
       </FormActionBar>
 
+      {pending || type === 'card_payment' ? (
+        <ConfirmDialog
+          open={confirming !== null}
+          title={pending ? `Confirm ${pending.name}?` : 'Pay this card bill?'}
+          confirmLabel={pending ? 'Confirm entry' : 'Pay bill'}
+          busy={confirmBusy}
+          onCancel={() => {
+            setConfirming(null);
+          }}
+          onConfirm={() => {
+            const values = confirming;
+            if (!values || confirmBusy) return;
+            setConfirmBusy(true);
+            void save(values).finally(() => {
+              setConfirmBusy(false);
+              setConfirming(null);
+            });
+          }}
+        >
+          {(() => {
+            const parsed = confirming ? parseRupeesToPaise(confirming.amount) : null;
+            const amount = parsed?.ok ? formatINR(parsed.paise) : 'the amount entered';
+            return `${amount} on ${confirming ? formatDate(confirming.date) : ''} will be recorded and counted in your balances.`;
+          })()}
+        </ConfirmDialog>
+      ) : null}
       <ConfirmDialog
         open={confirmDiscard}
         title="Discard changes?"

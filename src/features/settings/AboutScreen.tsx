@@ -1,3 +1,7 @@
+import { ShieldCheck } from 'lucide-react';
+import { Badge } from '@/components/common/Badge';
+import { Card } from '@/components/common/Surface';
+
 const VERSION = import.meta.env.VITE_APP_VERSION ?? '0.1.0';
 
 const CREDITS: readonly { name: string; detail: string }[] = [
@@ -13,24 +17,30 @@ const CREDITS: readonly { name: string; detail: string }[] = [
   },
 ];
 
+/**
+ * Settings › About: the version with the app's promise about your data, then the credits. The
+ * credits stay visible, not folded away: Skiper UI's free licence requires the attribution.
+ */
 export function AboutScreen() {
   return (
-    <div className="grid gap-8 pt-2">
-      <dl className="grid gap-0 divide-y divide-rule">
-        <div className="flex min-h-[var(--row-1)] items-center justify-between gap-4">
-          <dt className="text-ink-2">Version</dt>
-          <dd className="num">{VERSION}</dd>
+    <div className="grid gap-4 pt-2 pb-8">
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            <span className="block text-sm text-muted">Version</span>
+            <span className="num block font-display text-lg">{VERSION}</span>
+          </span>
+          <Badge tone="income" icon={<ShieldCheck className="size-4" aria-hidden="true" />}>
+            Kept on this phone only
+          </Badge>
         </div>
-        <div className="flex min-h-[var(--row-1)] items-center justify-between gap-4">
-          <dt className="text-ink-2">Your data</dt>
-          <dd className="text-right">Kept on this phone only</dd>
-        </div>
-      </dl>
-      <section aria-labelledby="credits-heading" className="grid gap-2">
-        <h2 id="credits-heading" className="text-md">
-          Credits
-        </h2>
-        <ul className="divide-y divide-rule">
+        <p className="text-sm text-ink-2">
+          Your data is encrypted and stays on this phone. Nothing is sent anywhere; backups and exports go
+          only where you choose.
+        </p>
+      </Card>
+      <Card title="Credits">
+        <ul className="-my-2 divide-y divide-rule">
           {CREDITS.map((credit) => (
             <li key={credit.name} className="py-3">
               <span className="block font-medium">{credit.name}</span>
@@ -38,7 +48,7 @@ export function AboutScreen() {
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
     </div>
   );
 }

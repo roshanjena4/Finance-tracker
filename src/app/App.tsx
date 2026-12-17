@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { RouterProvider } from 'react-router';
 import { DevelopmentBanner } from '@/components/common/DevelopmentBanner';
 import { SnackbarProvider } from '@/components/common/SnackbarProvider';
@@ -7,6 +7,7 @@ import { SecurityGate } from '@/features/security/SecurityGate';
 import type { SecurityService, SecurityStatus } from '@/services/security-service';
 import type { AppStore } from '@/store/store';
 import { AppProviders } from './providers/AppProviders';
+import { NotificationTaps } from './NotificationTaps';
 import { createAppRouter } from './router';
 import { AppLifecycle } from './security/AppLifecycle';
 import { SecurityProvider } from './security/SecurityProvider';
@@ -21,6 +22,12 @@ export function App({
   initialStatus: SecurityStatus;
 }) {
   const [router] = useState(createAppRouter);
+  const openScreen = useCallback(
+    (to: string) => {
+      void router.navigate(to);
+    },
+    [router],
+  );
   return (
     <AppProviders store={store}>
       <SecurityProvider service={security} initialStatus={initialStatus}>
@@ -33,6 +40,7 @@ export function App({
           </FinanceProvider>
         </SecurityGate>
         <AppLifecycle />
+        <NotificationTaps open={openScreen} />
       </SecurityProvider>
     </AppProviders>
   );

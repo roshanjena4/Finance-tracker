@@ -23,7 +23,10 @@ function renderApp(service: SecurityService, path: string) {
 
 async function choose(label: RegExp, option: RegExp) {
   await userEvent.click(screen.getByRole('button', { name: label }));
-  const dialog = await screen.findByRole('dialog');
+  // The picker opens on top of any sheet already open: use the newest dialog.
+  const dialogs = await screen.findAllByRole('dialog');
+  const dialog = dialogs.at(-1);
+  if (!dialog) throw new Error('No picker opened');
   await userEvent.click(within(dialog).getByRole('button', { name: option }));
 }
 
@@ -38,8 +41,39 @@ describe('loan screens', () => {
     await waitFor(async () => {
       expect(await balanceOf(f, f.ids.sbi)).toBe(7_500_000);
     });
-    expect(await screen.findByRole('heading', { name: 'Example Relative' })).toBeInTheDocument();
-    expect(screen.getByText('still owed')).toBeInTheDocument();
+    // The loan's page is named after the lender, in the header.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Example Relative' })).toBeInTheDocument();
+    expect(screen.getByText('Still owed')).toBeInTheDocument();
+  });
+
+  it('asks before recording a repayment; Cancel saves nothing, Confirm saves once', async () => {
+    const f = await createFinance(); // SBI ₹50,000
+    const loanId = await new LoanService(f.db).create({
+      lender: 'Example Bank',
+      borrowedOn: '2026-12-01',
+      amount: 1_000_000,
+      accountId: f.ids.sbi,
+      paymentMethodId: f.ids.bankTransfer,
+    });
+    renderApp(f.security, `/loans/${String(loanId)}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Record repayment' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Record a repayment' });
+    await userEvent.type(within(sheet).getByLabelText(/^Principal repaid/), '4000');
+    await choose(/^Paid from/, /Example SBI/);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+
+    let confirm = await screen.findByRole('alertdialog', { name: 'Record this repayment?' });
+    expect(confirm).toHaveTextContent('Pay ₹4,000 to Example Bank from Example SBI');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(await balanceOf(f, f.ids.sbi)).toBe(6_000_000); // ₹50,000 + ₹10,000 borrowed, nothing repaid
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    confirm = await screen.findByRole('alertdialog', { name: 'Record this repayment?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Confirm' }));
+    await waitFor(async () => {
+      expect(await balanceOf(f, f.ids.sbi)).toBe(5_600_000);
+    });
+    expect((await new LoanService(f.db).get(loanId))?.loan.outstanding).toBe(600_000);
   });
 
   it('lists loans with what is still owed', async () => {
@@ -51,7 +85,7 @@ describe('loan screens', () => {
       accountId: f.ids.sbi,
       paymentMethodId: f.ids.bankTransfer,
     });
-    renderApp(f.security, '/accounts?kind=loan');
+    renderApp(f.security, '/wealth?tab=loans');
     expect(await screen.findByRole('link', { name: /Example Bank/ })).toHaveTextContent('₹10,000');
     expect(screen.getByText('Total you owe')).toBeInTheDocument();
   });

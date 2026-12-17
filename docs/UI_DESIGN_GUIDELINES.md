@@ -442,10 +442,14 @@ Each interactive component ships these states: default, pressed, focus-visible, 
   - When the keyboard opens, the focused field scrolls into view and the Save bar stays above the keyboard.
 - **Top app bar (64dp):**
   - Screen title on the left.
-  - Actions on the right: Search (only where the screen searches), **Lock** (manual lock, §18) and **Settings**.
+  - Actions on the right: the screen's **⋮ menu** when it has one (detail screens: Edit, Archive) and the **notifications bell** (a red dot when something is overdue or due today). Nothing else (owner's decision, December 2026: the Lock and Settings buttons were removed; manual lock is gone, Settings is a tab).
+  - Detail screens show the item's real name as the title ("SBI Gold", "Cash") through `useScreenHeader`.
   - Sub-screens show a back arrow and their title.
   - Once content scrolls under it, the bar takes a hairline (light) or slate glass with a lit edge (dark).
-- **Bottom bar (5 tabs):** Home (Dashboard), Transactions, Accounts, Investments, Reports.
+- **Bottom bar (5 tabs, December 2026):** Home, Transactions, **Wealth** (Accounts and Investments together: inner tabs Bank · Cash · Cards · Loans · Investments · Owed to you, in `?tab=`), Reports, **Settings**. Old `/accounts?kind=…` and `/investments` addresses redirect to the matching Wealth tab.
+  - **Motion:** one selection pill sits behind the icons and slides to the new tab (transform transition, measured to the icon slot); the new icon zooms to 110% and the old one settles back. Icons never leave the screen. The new screen slides in 24px from the side of the tab you moved to. Off under reduced motion.
+  - **Swipe (WhatsApp style):** a quick, clearly sideways swipe on a tab root moves through the screen's inner tabs first (Wealth's tabs, the Transactions quick filters, a card's Transactions/Statements/EMIs/Rewards) and past the last one to the next bottom tab. Ignored when the drag is mostly vertical, starts on an input, chart or anything that scrolls sideways, or a sheet is open; pushed screens swipe only their own inner tabs.
+  - Labels scale down slightly on narrow phones (11–13px) so "Transactions" always fits in full.
   - Icons and labels are always visible.
   - The current tab gets an accent-tint pill behind its icon, a 600 label and `aria-current="page"`.
   - Re-tapping the current tab scrolls to top, then pops to the tab root.
@@ -528,7 +532,7 @@ Each interactive component ships these states: default, pressed, focus-visible, 
 ### Privacy (§18)
 - Sensitive screens set FLAG_SECURE natively, which blocks screenshots and blanks the recents preview.
 - When backgrounded, the PrivacyCover replaces content.
-- The app locks immediately on close. Manual lock is in the top bar.
+- The app locks immediately on close and after 30 s in the background. There is no manual lock (owner's decision, December 2026).
 - Notification copy never contains figures or names, e.g. "A card payment is due tomorrow".
 
 ## 21. Charts
@@ -605,7 +609,22 @@ Each interactive component ships these states: default, pressed, focus-visible, 
   - **Motion on the dashboard:** figures count up only once real data is shown (600ms ease-out, whole paise every frame, ending exactly on the value; assistive technology reads only the final value); bars grow with `transform`; sections settle in with a 6px rise. All of it is off under reduced motion, and nothing waits on an animation.
   - **Recurring rules:** when no account fits the rule's type, the account field keeps its label, says which kinds fit, and offers Add an account.
 - **Tab switches** (second device test, December 2026): `NavLink viewTransition` runs each tab change as a view transition where the WebView supports it. The selection pill slides to the new tab (it carries a view-transition name), the icon scales up slightly, the page fades and rises 8px, and the top bar and navigation stay still. Snapshots only: nothing remounts or reloads, and nothing waits on the animation. No support: instant switch with the pill growing in. Reduced motion: instant.
-- **Shell parts:** the Lock button is in the top bar from Phase 2. The Add pill is on Home, Transactions and Accounts from Phase 4.
+- **Third device test (December 2026):**
+  - **Add button:** one round "+" (icon only, with a descriptive label for screen readers) that adds what the screen is about; Investments opens a chooser sheet; none on Reports, Settings or Owed to you.
+  - **Amounts:** income green with "+", spending red with "−" again; debts (liabilities, card and loan owed) in red or apricot without a sign.
+  - **Confirm modal** (`ConfirmDialog`, reference `docs/Images/confirm-model.png`): a rounded card with the question and what will happen, then two full-width stacked pills, the action on top (red when destructive) and Cancel below; both lock while the action runs. Used before: confirming or skipping a recurring entry (list and review form, including from a notification), marking a reminder done, paying a card bill (card page and form), recording a loan repayment or borrowing more, archiving an account or card, and every earlier delete or restore.
+  - **Notifications screen** behind the bell: everything due, in full (card bills, entries to review, reminders, budgets), with an icon and colour per kind; tapping opens the item. Android notifications carry the same text and a tap opens the item's screen after the PIN.
+  - **Net worth eye** hides the Home figures as "₹ ••••••"; the choice (never an amount) is remembered on the phone until tapped again.
+  - **Shared surfaces** in `components/common/Surface.tsx`: Card, StatCard + StatGrid (2×2 bento), Accordion (collapsed card with a summary), MeterBar (income green, spending red). Report, Wealth and detail screens are built from these.
+- **Settings redesign (December 2026):**
+  - **Bottom bar only on the five tab screens;** every pushed screen (back arrow) and every form uses the full height. Floating "+" buttons sit at `--nav-offset` (the bar's height, or 0 when it is hidden).
+  - **Reminders** (the bell): one screen, "Needs attention" (bills, entries to review, budgets) then "Your reminders" as cards. Tapping a card edits it; "Mark done" is a separate pill (with the confirm modal), well away from the edit target; done reminders fold away. Notification switches moved to a tune icon in the header (`/notifications/settings`). "+" adds a reminder.
+  - **Stepper** (`components/forms/Stepper.tsx`): small whole numbers (days before a due date, "Every [− 1 +] [Months ▾]") instead of full-width text boxes.
+  - **Settings list:** the System | Light | Dark switch sits on the list itself (the Appearance page was removed; its address redirects); links are grouped in two cards, Money and Safety.
+  - **Security:** one card with Change PIN and an **Auto-lock** picker (Immediately, 30 seconds, 1 minute, 5 minutes; stored in the encrypted settings, default 30 s); Wrong-PIN and AES-256 facts in a quiet "Privacy & encryption" card. No fingerprint unlock (owner's decision).
+  - **Payment methods** in three cards (UPI apps, Cards & bank, Cash & other) with icons, no repeated subtitles, and a switch to hide a method from the forms. **Recurring rules** as cards with a type badge, signed coloured amount and a pause switch. **Backup** as two cards (last backup + Make a backup; Choose backup file + safety-copy note), history folded away. **Categories** and **About** in cards; the Skiper UI credit stays visible.
+  - **Animations never hold a transform:** slide and rise animations use `fill-mode: backwards`, because a lingering transform would make the wrapper the containing block for fixed elements (the "+" and the Save bar would stop being fixed to the screen).
+- **Shell parts:** the Add pill is on Home, Transactions and Wealth, and on Reminders, Categories, Payment methods and Recurring rules.
 - **Receipts:** photos open in a sheet. PDFs are stored and listed, but can't be previewed yet: the strict CSP blocks embedded documents. A preview is to be decided later.
 - **tailwind-merge** is configured with our token names (`src/utils/cn.ts`). Without that it treats `text-figure` and `text-expense` as a conflict and drops one (found and fixed in Phase 4).
 - **Nav rail width** is 96dp (`--rail-w`) so that "Transactions" fits without truncation.

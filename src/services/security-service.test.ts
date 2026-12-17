@@ -206,3 +206,16 @@ describe('keys are generated, never hardcoded (MASTER_REQUIREMENTS §24)', () =>
     expect(() => service.database).toThrow();
   });
 });
+
+describe('auto-lock time', () => {
+  it('is kept in the encrypted settings, survives locking, and accepts only the offered times', async () => {
+    const { service } = setup();
+    await service.setUp(PIN);
+    expect(service.autoLockAfterMs).toBe(30_000);
+    await service.setAutoLockAfter(300_000);
+    await expect(service.setAutoLockAfter(12_345)).rejects.toThrow();
+    await service.lock();
+    expect(await service.unlock(PIN)).toMatchObject({ ok: true });
+    expect(service.autoLockAfterMs).toBe(300_000);
+  });
+});

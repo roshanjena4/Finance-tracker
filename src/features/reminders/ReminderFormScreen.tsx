@@ -13,8 +13,14 @@ import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
 import { Switch } from '@/components/common/Switch';
+import { Stepper } from '@/components/forms/Stepper';
 import { TextField } from '@/components/forms/TextField';
-import { isDaysBefore, REMINDER_REPEATS, type ReminderRepeat } from '@/domain/reminders/notifications';
+import {
+  isDaysBefore,
+  MAX_DAYS_BEFORE,
+  REMINDER_REPEATS,
+  type ReminderRepeat,
+} from '@/domain/reminders/notifications';
 import type { ReminderRecord } from '@/services/reminder-service';
 import { formatDate, todayLocal } from '@/utils/dates';
 import { REPEAT_SHORT } from './labels';
@@ -158,15 +164,16 @@ function ReminderForm({
           setRepeat(v);
         }}
       />
-      <TextField
+      <Stepper
         label="Also remind me, days before"
-        inputMode="numeric"
-        maxLength={2}
-        value={daysBefore}
-        help="0 reminds you only on the day."
-        onChange={(e) => {
-          setDaysBefore(e.target.value.replace(/\D/g, ''));
+        unit="days before"
+        value={Number(daysBefore) || 0}
+        min={0}
+        max={MAX_DAYS_BEFORE}
+        onChange={(n) => {
+          setDaysBefore(String(n));
         }}
+        className="py-2"
       />
       <TextField
         label="Notes"
@@ -177,7 +184,7 @@ function ReminderForm({
         }}
       />
       <p className="py-2 text-sm text-muted">
-        The notification says only “You have a reminder today”. The title and notes stay inside the app.
+        The notification shows the title and notes at 9:00 on the day (and the days before, if set).
       </p>
       {existing ? (
         <Switch

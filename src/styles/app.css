@@ -214,65 +214,17 @@
   }
 }
 
-/* Tab switches (MainNav uses NavLink viewTransition). The page fades and rises a little while the
-   top bar and navigation stay put; the selection pill slides between tabs on its own. Snapshots
-   only: nothing is remounted or reloaded, and nothing waits on the animation. */
-::view-transition-group(page) {
-  animation-duration: var(--dur-short);
-}
-::view-transition-old(page) {
-  animation: var(--dur-micro) var(--ease-in) both page-out;
-}
-::view-transition-new(page) {
-  animation: var(--dur-short) var(--ease-out) both page-in;
-}
-::view-transition-group(nav-pill-bar),
-::view-transition-group(nav-pill-rail) {
-  animation-duration: var(--dur-short);
-  animation-timing-function: var(--ease-out);
-}
-/* The bars are the same before and after: show them still, not cross-faded. */
-::view-transition-old(top-bar),
-::view-transition-old(main-nav),
-::view-transition-old(main-rail) {
-  display: none;
-}
-::view-transition-new(top-bar),
-::view-transition-new(main-nav),
-::view-transition-new(main-rail) {
-  animation: none;
-}
-
-@keyframes page-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes page-in {
+/* Tab switches: the new screen slides in from the side it lies on (the tab to the right comes in
+   from the right), quickly, with no delay before it. Off under reduced motion (rule above). */
+@keyframes enter-from-right {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateX(24px);
   }
 }
-
-/* Where view transitions are not supported, the pill grows in instead of sliding. */
-@supports not (view-transition-name: none) {
-  .nav-pill {
-    animation: pill-in var(--dur-short) var(--ease-out);
-  }
-}
-@keyframes pill-in {
+@keyframes enter-from-left {
   from {
     opacity: 0;
-    transform: scaleX(0.6);
-  }
-}
-
-/* Reduced motion: tab switches are instant. (The rule above for * does not reach these.) */
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
+    transform: translateX(-24px);
   }
 }
