@@ -1,5 +1,6 @@
 import { CircleAlert } from 'lucide-react';
 import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { SmoothInput } from '@/components/ui/skiper/SmoothInput';
 import { cn } from '@/utils/cn';
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'prefix'> {
@@ -29,6 +30,11 @@ export function TextField({
 }: TextFieldProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
+  // Text-like fields use the smooth caret; dates and other native pickers keep the plain input.
+  const type = inputProps.type ?? 'text';
+  const SMOOTH_TYPES = ['text', 'search', 'email', 'tel', 'url', 'password'] as const;
+  const smoothType = SMOOTH_TYPES.find((t) => t === type);
+  const smooth = smoothType !== undefined;
   const messageId = `${inputId}-message`;
 
   return (
@@ -43,7 +49,7 @@ export function TextField({
       </label>
       <div
         className={cn(
-          'flex min-h-[var(--control-h)] min-w-0 items-center gap-2 rounded-inner bg-paper-2 px-4',
+          'squircle flex min-h-[var(--control-h)] min-w-0 items-center gap-2 rounded-inner bg-paper-2 px-4',
           'shadow-[inset_0_0_0_1px_var(--color-field-edge)] transition-shadow duration-[var(--dur-micro)]',
           'focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]',
           error &&
@@ -52,16 +58,31 @@ export function TextField({
         )}
       >
         {prefix ? <span className="num text-muted">{prefix}</span> : null}
-        <input
-          ref={ref}
-          id={inputId}
-          required={required}
-          disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={messageId}
-          className="w-0 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted disabled:cursor-not-allowed"
-          {...inputProps}
-        />
+        {smooth ? (
+          // Skiper UI skiper106: the native input with a spring caret that glides to the cursor.
+          <SmoothInput
+            ref={ref}
+            id={inputId}
+            required={required}
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={messageId}
+            className="min-w-0 text-base disabled:cursor-not-allowed"
+            {...inputProps}
+            type={smoothType}
+          />
+        ) : (
+          <input
+            ref={ref}
+            id={inputId}
+            required={required}
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={messageId}
+            className="w-0 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted disabled:cursor-not-allowed"
+            {...inputProps}
+          />
+        )}
         {suffix}
       </div>
       <p

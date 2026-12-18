@@ -30,6 +30,9 @@ import { NotFoundScreen } from '@/features/NotFoundScreen';
 import { NotificationsScreen } from '@/features/notifications/NotificationsScreen';
 import { AccountsRedirect, InvestmentsRedirect } from '@/features/wealth/LegacyRedirects';
 import { WealthScreen } from '@/features/wealth/WealthScreen';
+import { BorrowerScreen } from '@/features/lending/BorrowerScreen';
+import { LendFormScreen } from '@/features/lending/LendFormScreen';
+import { LentLoanScreen } from '@/features/lending/LentLoanScreen';
 import { ReportsScreen } from '@/features/reports/ReportsScreen';
 import { AboutScreen } from '@/features/settings/AboutScreen';
 import { BackupScreen } from '@/features/settings/BackupScreen';
@@ -68,6 +71,9 @@ export const routes: RouteObject[] = [
       { path: 'accounts/:id/edit', element: <AccountFormScreen />, handle: meta('Edit account', true) },
       { path: 'loans/new', element: <LoanFormScreen />, handle: meta('New loan', true) },
       { path: 'loans/:id', element: <LoanDetailScreen />, handle: meta('Loan', true) },
+      { path: 'lent/new', element: <LendFormScreen />, handle: meta('Lend money', true) },
+      { path: 'lent/people/:id', element: <BorrowerScreen />, handle: meta('Person', true) },
+      { path: 'lent/:id', element: <LentLoanScreen />, handle: meta('Loan given', true) },
       { path: 'cards/:id', element: <CardDetailScreen />, handle: meta('Credit card', true) },
       {
         path: 'cards/:id/statements/:statementId',

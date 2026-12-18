@@ -12,7 +12,7 @@ import { Card, cardClass } from '@/components/common/Surface';
 import { INVESTMENT_TYPE_LABEL, IPO_LABEL } from '@/components/finance/labels';
 import { formatUnits, type InvestmentType } from '@/domain/investments/types';
 import { formatINR } from '@/domain/money/money';
-import type { Holding } from '@/services/investment-service';
+import type { Holding, Portfolio } from '@/services/investment-service';
 import { blockedAmount } from '@/services/ipo-service';
 import { cn } from '@/utils/cn';
 import { formatDate } from '@/utils/dates';
@@ -22,7 +22,6 @@ const GROUPS: { title: string; types: InvestmentType[] }[] = [
   { title: 'Gold and silver', types: ['physical_metal'] },
   { title: 'Deposits', types: ['fixed_deposit', 'recurring_deposit'] },
   { title: 'PPF and EPF', types: ['ppf', 'epf'] },
-  { title: 'Loans given', types: ['loan_given'] },
   { title: 'Other assets', types: ['other_asset'] },
 ];
 
@@ -37,8 +36,6 @@ function meta(h: Holding): string {
   }
   if (i.type === 'physical_metal')
     return `${i.metal === 'gold' ? 'Gold' : 'Silver'} ${i.purity ?? ''}, ${String((i.weightMg ?? 0) / 1000)} g`;
-  if (i.type === 'loan_given')
-    return `${i.personName ?? ''}${i.expectedRepaymentDate ? `, due ${formatDate(i.expectedRepaymentDate)}` : ''}`;
   if (i.type === 'fixed_deposit' && i.maturityDate)
     return `${i.institution ?? INVESTMENT_TYPE_LABEL[i.type]}, matures ${formatDate(i.maturityDate)}`;
   return i.institution ?? INVESTMENT_TYPE_LABEL[i.type];
@@ -56,6 +53,24 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
 
 function gainKind(value: number): 'income' | 'expense' | 'balance' {
   return value > 0 ? 'income' : value < 0 ? 'expense' : 'balance';
+}
+
+/** Loans given live under Wealth › Lent (December 2026): leave them out of these figures. */
+function withoutLoans<T extends { portfolio: Portfolio }>(d: T): T {
+  const holdings = d.portfolio.holdings.filter((h) => h.investment.type !== 'loan_given');
+  const active = holdings.filter((h) => h.investment.status === 'active');
+  const sum = (list: Holding[], f: (h: Holding) => number) => list.reduce((s, h) => s + f(h), 0);
+  return {
+    ...d,
+    portfolio: {
+      holdings,
+      value: sum(active, (h) => h.value),
+      book: sum(active, (h) => h.book),
+      unrealized: sum(active, (h) => h.unrealized),
+      realized: sum(holdings, (h) => h.realized),
+      income: sum(holdings, (h) => h.income),
+    },
+  };
 }
 
 /**
@@ -84,7 +99,7 @@ export function InvestmentsPanel() {
         onRetry={data.retry}
       />
     );
-  const { portfolio: p, ipos } = data.data;
+  const { portfolio: p, ipos } = withoutLoans(data.data);
   const active = p.holdings.filter((h) => h.investment.status === 'active');
   const closed = p.holdings.filter((h) => h.investment.status === 'closed');
   const openIpos = ipos.filter(

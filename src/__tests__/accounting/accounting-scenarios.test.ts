@@ -171,6 +171,14 @@ describe('mandatory accounting scenarios', () => {
   it('interest received on a loan is separate income', async () => {
     const { accounting, balances, accounts } = await createLedger();
     await accounting.post(
+      openingBalanceEntry({
+        date: D,
+        account: accounts.sbi,
+        openingEquity: accounts.opening,
+        amount: rupees(10_000),
+      }),
+    );
+    await accounting.post(
       lendingEntry({ date: D, amount: rupees(10_000), from: accounts.sbi, receivable: accounts.friend }),
     );
     await accounting.post(
@@ -236,6 +244,14 @@ describe('mandatory accounting scenarios', () => {
 
   it('18. paise calculations never round', async () => {
     const { accounting, balances, accounts } = await createLedger();
+    await accounting.post(
+      openingBalanceEntry({
+        date: D,
+        account: accounts.cash,
+        openingEquity: accounts.opening,
+        amount: 1_000,
+      }),
+    );
     for (let i = 0; i < 10; i += 1) {
       await accounting.post(
         expenseEntry({ date: D, amount: 10, from: accounts.cash, expense: accounts.expense }),
@@ -245,7 +261,7 @@ describe('mandatory accounting scenarios', () => {
       );
     }
     expect(await balances.balance(accounts.expense)).toBe(300);
-    expect(await balances.balance(accounts.cash)).toBe(-300);
+    expect(await balances.balance(accounts.cash)).toBe(700);
     await accounting.post(
       incomeEntry({ date: D, amount: 9_999_999_999_999, into: accounts.icici, income: accounts.income }),
     );

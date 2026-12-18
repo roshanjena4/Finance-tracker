@@ -11,7 +11,6 @@ const ADD_TYPES: InvestmentType[] = [
   'recurring_deposit',
   'ppf',
   'epf',
-  'loan_given',
   'other_asset',
 ];
 

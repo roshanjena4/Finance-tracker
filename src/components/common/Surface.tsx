@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn';
  * Shared surfaces for the December 2026 redesign. "White cards" in the brief are the theme's
  * raised surface (paper-2): cream-white in light mode, a lifted slate in dark mode.
  */
-export const cardClass = 'rounded-card bg-paper-2 shadow-raised';
+export const cardClass = 'squircle rounded-card bg-paper-2 shadow-raised';
 
 /** A titled card section. */
 export function Card({

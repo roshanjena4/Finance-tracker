@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
@@ -86,6 +86,8 @@ export function InvestmentFormScreen() {
     }),
     [],
   );
+  // Loans given have their own form under Wealth › Lent (December 2026).
+  if (type === 'loan_given') return <Navigate to="/lent/new" replace />;
   if (!type)
     return <ErrorState title="Choose what to add" message="Go back and pick a kind of investment." />;
   if (ref.status === 'loading') return <SkeletonRows count={5} label="Loading the form" />;
@@ -247,7 +249,9 @@ function InvestmentForm({
       leave();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'InvestmentError' ? e.message : 'It could not be saved. Try again.',
+        e instanceof Error && (e.name === 'InvestmentError' || e.name === 'BalanceError')
+          ? e.message
+          : 'It could not be saved. Try again.',
       );
       setBusy(false);
     }

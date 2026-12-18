@@ -7,10 +7,18 @@ import { TextField } from '@/components/forms/TextField';
 import { SecurityLayout } from './SecurityLayout';
 
 /**
- * Shows the recovery key and does not continue until the person has written it down and typed
- * its last group back (MASTER_REQUIREMENTS §18: require the user to securely save it).
- * The key is never copied to the clipboard, where other apps could read it.
+ * Shows the recovery key and does not continue until the person has written it down and typed one
+ * of its groups back (MASTER_REQUIREMENTS §18: require the user to securely save it). The group is
+ * chosen at random for each key (owner's decision, December 2026), so the whole key has to be on
+ * paper, not just its end. The key is never copied to the clipboard, where other apps could read it.
  */
+
+/** A random group to ask for, 0-based. */
+function randomGroup(count: number): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return (buf[0] ?? 0) % Math.max(1, count);
+}
 export function RecoveryKeySaveScreen() {
   const { service, refresh, freshRecoveryKey, setFreshRecoveryKey } = useSecurity();
   const [saved, setSaved] = useState(false);
@@ -18,6 +26,10 @@ export function RecoveryKeySaveScreen() {
   const [checkError, setCheckError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // One random group per key: chosen again when a new key is issued.
+  const keyId = freshRecoveryKey?.join('') ?? '';
+  const [ask, setAsk] = useState(() => ({ keyId, index: randomGroup(freshRecoveryKey?.length ?? 8) }));
+  if (ask.keyId !== keyId) setAsk({ keyId, index: randomGroup(freshRecoveryKey?.length ?? 8) });
 
   if (!freshRecoveryKey) {
     return (
@@ -56,12 +68,13 @@ export function RecoveryKeySaveScreen() {
     );
   }
 
-  const lastGroup = freshRecoveryKey.at(-1) ?? '';
+  const groupNumber = ask.index + 1;
+  const expected = freshRecoveryKey[ask.index] ?? '';
 
   return (
     <SecurityLayout
       title="Write down your recovery key"
-      intro="If you forget your PIN or change phones, this key is the only way back to your data. Keep it on paper, somewhere safe. Nobody, including us, can recover it for you."
+      intro="Your PIN is set. This is something different: a recovery key, made for you at random. If you forget your PIN or change phones, it is the only way back to your data. Write all 8 groups on paper and keep it safe; nobody, including us, can recover it for you."
     >
       <RecoveryKeyPanel groups={freshRecoveryKey} />
       <Banner tone="warn">
@@ -79,7 +92,7 @@ export function RecoveryKeySaveScreen() {
         I have written down my recovery key
       </label>
       <TextField
-        label="Type the last group, to check"
+        label={`Type group ${String(groupNumber)} of ${String(freshRecoveryKey.length)}, to check`}
         required
         value={check}
         maxLength={4}
@@ -87,7 +100,7 @@ export function RecoveryKeySaveScreen() {
         autoComplete="off"
         disabled={!saved}
         error={checkError}
-        help="The four characters at the end of the key."
+        help={`Look at what you wrote down: the 4 characters numbered ${String(groupNumber)}.`}
         onChange={(event) => {
           setCheck(event.target.value.toUpperCase());
           setCheckError(undefined);
@@ -104,8 +117,8 @@ export function RecoveryKeySaveScreen() {
         loading={busy}
         loadingLabel="Saving"
         onClick={() => {
-          if (check.trim().toUpperCase() !== lastGroup) {
-            setCheckError('That does not match the last group. Check what you wrote down.');
+          if (check.trim().toUpperCase() !== expected) {
+            setCheckError(`That does not match group ${String(groupNumber)}. Check what you wrote down.`);
             return;
           }
           setBusy(true);

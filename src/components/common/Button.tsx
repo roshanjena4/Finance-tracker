@@ -59,7 +59,7 @@ export function Button({
       aria-disabled={loading || undefined}
       onClick={handleClick}
       className={cn(
-        'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold leading-none',
+        'squircle inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold leading-none',
         'transition-[background-color,color,transform,opacity] duration-[var(--dur-short)] ease-[var(--ease-out)]',
         'active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
         'disabled:pointer-events-none disabled:opacity-55',

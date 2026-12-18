@@ -12,7 +12,7 @@ import {
 import { Link } from 'react-router';
 import { SegmentedControl, type SegmentOption } from '@/components/common/SegmentedControl';
 import { cardClass } from '@/components/common/Surface';
-import { ThemeToggleIcon } from '@/components/ui/skiper/ThemeToggleIcon';
+import { ThemeToggleButton2 } from '@/components/ui/skiper/ThemeToggleButton2';
 import { useThemeMode } from '@/hooks/use-theme-mode';
 import type { ThemeMode } from '@/store/preferences-slice';
 import { cn } from '@/utils/cn';
@@ -81,7 +81,13 @@ function ThemeCard() {
   return (
     <section aria-labelledby="theme-heading" className={cn(cardClass, 'grid gap-3 p-4')}>
       <div className="flex items-center gap-3">
-        <ThemeToggleIcon dark={resolved === 'dark'} className="size-7 text-ink" />
+        <ThemeToggleButton2
+          dark={resolved === 'dark'}
+          className="size-11 shrink-0 p-2"
+          onToggle={() => {
+            setMode(resolved === 'dark' ? 'light' : 'dark');
+          }}
+        />
         <div className="min-w-0">
           <h2 id="theme-heading" className="font-medium">
             Theme

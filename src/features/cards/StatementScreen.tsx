@@ -210,7 +210,8 @@ function ReviewForm({
       })
       .catch((e: unknown) => {
         setError(
-          e instanceof Error && (e.name === 'CardError' || e.name === 'TransactionError')
+          e instanceof Error &&
+            (e.name === 'CardError' || e.name === 'TransactionError' || e.name === 'BalanceError')
             ? e.message
             : 'The review could not be saved.',
         );

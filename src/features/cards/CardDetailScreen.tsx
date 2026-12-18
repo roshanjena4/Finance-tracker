@@ -1,6 +1,6 @@
 import { CalendarClock, CreditCard, Gift, Plus, Receipt, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { AmountText } from '@/components/common/AmountText';
@@ -14,7 +14,8 @@ import { useSnackbar } from '@/components/common/snackbar-context';
 import { MeterBar, cardClass } from '@/components/common/Surface';
 import { Tabs } from '@/components/common/Tabs';
 import { TextField } from '@/components/forms/TextField';
-import { useScreenHeader, useSwipeTabs, type HeaderMenuItem } from '@/components/layout/screen-chrome';
+import { SwipePager } from '@/components/layout/SwipePager';
+import { useScreenHeader, type HeaderMenuItem } from '@/components/layout/screen-chrome';
 import { formatINR } from '@/domain/money/money';
 import { TransactionList } from '@/features/transactions/TransactionList';
 import { CreditCardService } from '@/services/credit-card-service';
@@ -71,7 +72,9 @@ export function CardDetailScreen() {
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
-  const [paying, setPaying] = useState(false);
+  // ?pay=1 (Home's Coming up "Pay") opens Pay bill straight away.
+  const [searchParams] = useSearchParams();
+  const [paying, setPaying] = useState(() => searchParams.get('pay') === '1');
   const [section, setSection] = useState<Section>('transactions');
   const [error, setError] = useState<string | null>(null);
 
@@ -103,7 +106,6 @@ export function CardDetailScreen() {
     const next = SECTIONS[i];
     if (next) setSection(next.value);
   }, []);
-  useSwipeTabs(sectionIndex, SECTIONS.length, goSection);
 
   if (data.status === 'loading') return <SkeletonRows count={5} label="Loading the card" />;
   if (data.status === 'error')
@@ -204,147 +206,171 @@ export function CardDetailScreen() {
       <section className={cn(cardClass, 'grid gap-3 px-4 pb-4')}>
         <Tabs label="Card sections" options={SECTIONS} value={section} onChange={setSection} />
 
-        {section === 'transactions' ? (
-          <div className="grid gap-3">
-            <dl className="divide-y divide-rule">
-              {latest ? (
-                <>
-                  <Row label={`Statement of ${formatDate(latest.statement.periodEnd)}`}>
-                    <AmountText value={latest.totalDue} kind="owed" />
-                  </Row>
-                  <Row label="Paid since">
-                    <AmountText value={latest.paid} kind="transfer" />
-                  </Row>
-                  <Row label={`Still due by ${formatDate(latest.statement.dueDate)}`}>
-                    <span className="inline-flex items-center gap-2">
-                      {dueBadge}
-                      <AmountText value={latest.remaining} kind="owed" />
-                    </span>
-                  </Row>
-                  <Row label="Minimum due">
-                    <span className="inline-flex items-center gap-2">
-                      {latest.minimumIsEstimate ? <Badge tone="neutral">Estimate</Badge> : null}
-                      <AmountText value={latest.minimumRemaining} kind="owed" />
-                    </span>
-                  </Row>
-                </>
-              ) : null}
-              <Row label="Unbilled (next statement)">
-                <AmountText value={summary.unbilled} kind="owed" />
-              </Row>
-              {summary.emiUnbilled > 0 ? (
-                <Row label="EMI still to be billed">
-                  <AmountText value={summary.emiUnbilled} kind="owed" />
-                </Row>
-              ) : null}
-            </dl>
-            <TransactionList
-              embedded
-              filter={{ accountId: cardId }}
-              emptyTitle="No transactions yet"
-              emptyText="Spends, payments and charges on this card appear here."
-            />
-          </div>
-        ) : null}
-
-        {section === 'statements' ? (
-          <div className="grid gap-1">
-            {statements.length === 0 ? (
-              <p className="py-2 text-sm text-muted">
-                No statement yet. The first one closes on the {ordinal(card.statementDay ?? 1)}.
-              </p>
-            ) : null}
-            <ul className="divide-y divide-rule">
-              {statements.map((s) => (
-                <li key={s.statement.id}>
-                  <Link
-                    to={`/cards/${String(cardId)}/statements/${String(s.statement.id)}`}
-                    className="-mx-2 flex min-h-[var(--row-2)] items-center justify-between gap-3 rounded-inner px-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-                  >
-                    <span>
-                      <span className="block font-medium">{formatDate(s.statement.periodEnd)}</span>
-                      <span className="block text-sm text-muted">Due {formatDate(s.statement.dueDate)}</span>
-                    </span>
-                    <span className="grid justify-items-end gap-1">
-                      <AmountText value={s.totalDue} kind="owed" />
-                      {s.statement.reviewedAt === null && s.statement.id === statements[0]?.statement.id ? (
-                        <Badge tone="owed">To review</Badge>
+        {/* The four sections follow the finger when swiped (SwipePager). */}
+        <SwipePager
+          label="Card section"
+          index={sectionIndex}
+          count={SECTIONS.length}
+          onIndexChange={goSection}
+          render={(i) => {
+            const s = SECTIONS[i]?.value;
+            return (
+              <>
+                {s === 'transactions' ? (
+                  <div className="grid gap-3">
+                    <dl className="divide-y divide-rule">
+                      {latest ? (
+                        <>
+                          <Row label={`Statement of ${formatDate(latest.statement.periodEnd)}`}>
+                            <AmountText value={latest.totalDue} kind="owed" />
+                          </Row>
+                          <Row label="Paid since">
+                            <AmountText value={latest.paid} kind="transfer" />
+                          </Row>
+                          <Row label={`Still due by ${formatDate(latest.statement.dueDate)}`}>
+                            <span className="inline-flex items-center gap-2">
+                              {dueBadge}
+                              <AmountText value={latest.remaining} kind="owed" />
+                            </span>
+                          </Row>
+                          <Row label="Minimum due">
+                            <span className="inline-flex items-center gap-2">
+                              {latest.minimumIsEstimate ? <Badge tone="neutral">Estimate</Badge> : null}
+                              <AmountText value={latest.minimumRemaining} kind="owed" />
+                            </span>
+                          </Row>
+                        </>
                       ) : null}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+                      <Row label="Unbilled (next statement)">
+                        <AmountText value={summary.unbilled} kind="owed" />
+                      </Row>
+                      {summary.emiUnbilled > 0 ? (
+                        <Row label="EMI still to be billed">
+                          <AmountText value={summary.emiUnbilled} kind="owed" />
+                        </Row>
+                      ) : null}
+                    </dl>
+                    <TransactionList
+                      embedded
+                      filter={{ accountId: cardId }}
+                      emptyTitle="No transactions yet"
+                      emptyText="Spends, payments and charges on this card appear here."
+                    />
+                  </div>
+                ) : null}
 
-        {section === 'emis' ? (
-          <div className="grid gap-2">
-            <Link
-              to={`/cards/${String(cardId)}/emi/new`}
-              className={cn(secondaryAction, 'justify-self-start')}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Convert to EMI
-            </Link>
-            {plans.length === 0 ? <p className="text-sm text-muted">No EMI plans on this card.</p> : null}
-            <ul className="divide-y divide-rule">
-              {plans.map(({ plan, billedCount, principalRemaining }) => (
-                <li
-                  key={plan.id}
-                  className="flex min-h-[var(--row-2)] items-center justify-between gap-3 py-2"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{plan.description}</span>
-                    <span className="block text-sm text-muted">
-                      {String(billedCount)} of {String(plan.months)} instalments billed
-                    </span>
-                  </span>
-                  <span className="grid justify-items-end">
-                    <AmountText value={principalRemaining} kind="owed" />
-                    <span className="text-xs text-muted">left to bill</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+                {s === 'statements' ? (
+                  <div className="grid gap-1">
+                    {statements.length === 0 ? (
+                      <p className="py-2 text-sm text-muted">
+                        No statement yet. The first one closes on the {ordinal(card.statementDay ?? 1)}.
+                      </p>
+                    ) : null}
+                    <ul className="divide-y divide-rule">
+                      {statements.map((s) => (
+                        <li key={s.statement.id}>
+                          <Link
+                            to={`/cards/${String(cardId)}/statements/${String(s.statement.id)}`}
+                            className="-mx-2 flex min-h-[var(--row-2)] items-center justify-between gap-3 rounded-inner px-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                          >
+                            <span>
+                              <span className="block font-medium">{formatDate(s.statement.periodEnd)}</span>
+                              <span className="block text-sm text-muted">
+                                Due {formatDate(s.statement.dueDate)}
+                              </span>
+                            </span>
+                            <span className="grid justify-items-end gap-1">
+                              <AmountText value={s.totalDue} kind="owed" />
+                              {s.statement.reviewedAt === null &&
+                              s.statement.id === statements[0]?.statement.id ? (
+                                <Badge tone="owed">To review</Badge>
+                              ) : null}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
 
-        {section === 'rewards' ? (
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="num font-display text-xl">{rewards.balance.toLocaleString('en-IN')} points</p>
-              <Button
-                variant="secondary"
-                size="compact"
-                icon={<Gift className="size-4" aria-hidden="true" />}
-                onClick={() => {
-                  setRewardOpen(true);
-                }}
-              >
-                Add points
-              </Button>
-            </div>
-            {rewards.entries.length === 0 ? (
-              <p className="text-sm text-muted">No points recorded yet.</p>
-            ) : null}
-            <ul className="divide-y divide-rule text-sm">
-              {rewards.entries.slice(0, 20).map((e) => (
-                <li key={e.id} className="flex min-h-[var(--row-1)] items-center justify-between gap-3">
-                  <span>
-                    {formatDate(e.date)}
-                    {e.note ? `, ${e.note}` : ''}
-                  </span>
-                  <span className={cn('num', e.points > 0 ? 'text-income' : 'text-error')}>
-                    {e.points > 0
-                      ? `+${e.points.toLocaleString('en-IN')}`
-                      : `\u2212${Math.abs(e.points).toLocaleString('en-IN')}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+                {s === 'emis' ? (
+                  <div className="grid gap-2">
+                    <Link
+                      to={`/cards/${String(cardId)}/emi/new`}
+                      className={cn(secondaryAction, 'justify-self-start')}
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      Convert to EMI
+                    </Link>
+                    {plans.length === 0 ? (
+                      <p className="text-sm text-muted">No EMI plans on this card.</p>
+                    ) : null}
+                    <ul className="divide-y divide-rule">
+                      {plans.map(({ plan, billedCount, principalRemaining }) => (
+                        <li
+                          key={plan.id}
+                          className="flex min-h-[var(--row-2)] items-center justify-between gap-3 py-2"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{plan.description}</span>
+                            <span className="block text-sm text-muted">
+                              {String(billedCount)} of {String(plan.months)} instalments billed
+                            </span>
+                          </span>
+                          <span className="grid justify-items-end">
+                            <AmountText value={principalRemaining} kind="owed" />
+                            <span className="text-xs text-muted">left to bill</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {s === 'rewards' ? (
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="num font-display text-xl">
+                        {rewards.balance.toLocaleString('en-IN')} points
+                      </p>
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        icon={<Gift className="size-4" aria-hidden="true" />}
+                        onClick={() => {
+                          setRewardOpen(true);
+                        }}
+                      >
+                        Add points
+                      </Button>
+                    </div>
+                    {rewards.entries.length === 0 ? (
+                      <p className="text-sm text-muted">No points recorded yet.</p>
+                    ) : null}
+                    <ul className="divide-y divide-rule text-sm">
+                      {rewards.entries.slice(0, 20).map((e) => (
+                        <li
+                          key={e.id}
+                          className="flex min-h-[var(--row-1)] items-center justify-between gap-3"
+                        >
+                          <span>
+                            {formatDate(e.date)}
+                            {e.note ? `, ${e.note}` : ''}
+                          </span>
+                          <span className={cn('num', e.points > 0 ? 'text-income' : 'text-error')}>
+                            {e.points > 0
+                              ? `+${e.points.toLocaleString('en-IN')}`
+                              : `\u2212${Math.abs(e.points).toLocaleString('en-IN')}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
+            );
+          }}
+        />
       </section>
 
       <ConfirmDialog
@@ -487,7 +513,9 @@ function RewardSheet({
               .then(onSaved)
               .catch((e: unknown) => {
                 setError(
-                  e instanceof Error && e.name === 'CardError' ? e.message : 'The points could not be saved.',
+                  e instanceof Error && (e.name === 'CardError' || e.name === 'BalanceError')
+                    ? e.message
+                    : 'The points could not be saved.',
                 );
                 setBusy(false);
               });

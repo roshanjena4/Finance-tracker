@@ -96,10 +96,13 @@ export function MainNav({ variant }: { variant: 'bar' | 'rail' }) {
             )}
           >
             <span data-icon-slot="" className="grid h-[30px] w-14 place-items-center rounded-pill">
+              {/* Outline to filled: the active icon fills its own shape in its colour (Lucide has no
+                  filled set; a partial fill keeps inner details such as the gear's hole readable). */}
               <Icon
+                fill="currentColor"
                 className={cn(
-                  'size-6 transition-[transform,color] duration-[var(--dur-short)] ease-[var(--ease-out)]',
-                  active ? 'scale-110 text-accent-text' : 'scale-100',
+                  'size-6 transition-[transform,color,fill-opacity] duration-[var(--dur-short)] ease-[var(--ease-out)]',
+                  active ? 'scale-110 text-accent-text [fill-opacity:0.32]' : 'scale-100 [fill-opacity:0]',
                 )}
                 aria-hidden="true"
               />

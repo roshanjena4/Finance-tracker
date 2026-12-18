@@ -25,7 +25,7 @@ export const WEALTH_TABS = [
   { value: 'cards', label: 'Cards' },
   { value: 'loans', label: 'Loans' },
   { value: 'investments', label: 'Investments' },
-  { value: 'owed', label: 'Owed to you' },
+  { value: 'lent', label: 'Lent' },
 ] as const;
 export type WealthTab = (typeof WEALTH_TABS)[number]['value'];
 

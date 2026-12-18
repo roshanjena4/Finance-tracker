@@ -200,7 +200,11 @@ function MethodEditor({
       }
       onSaved(method ? 'Payment method updated' : 'Payment method added');
     } catch (e) {
-      setError(e instanceof Error && e.name === 'PaymentMethodError' ? e.message : 'It could not be saved.');
+      setError(
+        e instanceof Error && (e.name === 'PaymentMethodError' || e.name === 'BalanceError')
+          ? e.message
+          : 'It could not be saved.',
+      );
       setBusy(false);
     }
   };

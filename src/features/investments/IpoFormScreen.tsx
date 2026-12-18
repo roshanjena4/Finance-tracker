@@ -71,7 +71,11 @@ export function IpoFormScreen() {
       showSnackbar({ text: 'IPO application saved' });
       void navigate(`/investments/ipo/${String(id)}`, { replace: location.key === 'default' });
     } catch (e) {
-      setError(e instanceof Error && e.name === 'IpoError' ? e.message : 'It could not be saved. Try again.');
+      setError(
+        e instanceof Error && (e.name === 'IpoError' || e.name === 'BalanceError')
+          ? e.message
+          : 'It could not be saved. Try again.',
+      );
       setBusy(false);
     }
   };

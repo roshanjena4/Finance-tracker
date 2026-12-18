@@ -4,7 +4,7 @@ import { createFinance } from '@/test-utils/finance';
 const M = '2026-12';
 
 async function setup() {
-  const f = await createFinance();
+  const f = await createFinance('2026-11-01'); // open before the November spending
   const budgets = new BudgetService(f.db);
   const card = await f.accounts.create({
     kind: 'credit_card',

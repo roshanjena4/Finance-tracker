@@ -2,7 +2,7 @@ import { InvestmentService } from './investment-service';
 import { IpoService, blockedAmount } from './ipo-service';
 import { NetWorthService } from './net-worth-service';
 import { PeopleService } from './people-service';
-import { balanceOf, createFinance } from '@/test-utils/finance';
+import { balanceOf, createFinance, fund } from '@/test-utils/finance';
 
 const D = '2026-12-05';
 
@@ -161,6 +161,7 @@ describe('stocks and mutual funds', () => {
 describe('physical gold and silver', () => {
   it('counts at everything paid (making charges and GST included), never at market price', async () => {
     const { f, inv, net, fromSbi } = await setup();
+    await fund(f, f.ids.sbi, 5_000_000);
     const total = InvestmentService.metalTotal({
       weightMg: 10_000,
       ratePerGramPaise: 700_000,
@@ -182,7 +183,7 @@ describe('physical gold and silver', () => {
     expect(total).toBe(7_725_000);
     expect(await inv.holding(id)).toMatchObject({ book: 7_725_000, value: 7_725_000 });
     await expect(inv.updatePrice(id, D, 80_000_000)).rejects.toMatchObject({ reason: 'not-allowed' });
-    expect((await net.netWorth()).assets).toBe(5_000_000 - 7_725_000 + 200_000 + 7_725_000);
+    expect((await net.netWorth()).assets).toBe(5_000_000 + 5_000_000 - 7_725_000 + 200_000 + 7_725_000);
     expect((await f.balances.periodTotals(D, D)).expenses).toBe(0);
   });
 

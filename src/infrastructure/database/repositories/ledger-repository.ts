@@ -235,6 +235,18 @@ export class LedgerRepository {
     return row ? readInteger(row, 'total') : 0;
   }
 
+  /** Raw (debit-positive) totals of an account's posted lines per day, oldest first. */
+  async dailyTotals(accountId: LedgerAccountId): Promise<{ date: LedgerDate; total: number }[]> {
+    const rows = await this.db.query(
+      `SELECT e.entry_date AS day, SUM(l.amount_paise) AS total
+       FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+       WHERE l.ledger_account_id = ? AND e.status = 'posted'
+       GROUP BY e.entry_date ORDER BY e.entry_date`,
+      [accountId],
+    );
+    return rows.map((row) => ({ date: readString(row, 'day'), total: readInteger(row, 'total') }));
+  }
+
   /** Raw sums for every account (posted only), optionally within a date range (inclusive). */
   async rawBalances(
     range: { from?: LedgerDate; to?: LedgerDate } = {},

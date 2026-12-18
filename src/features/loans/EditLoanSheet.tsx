@@ -56,7 +56,9 @@ function EditLoanForm({ loan, onClose }: { loan: LoanView; onClose: () => void }
       onClose();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'LoanError' ? e.message : 'The loan could not be saved. Try again.',
+        e instanceof Error && (e.name === 'LoanError' || e.name === 'BalanceError')
+          ? e.message
+          : 'The loan could not be saved. Try again.',
       );
     } finally {
       setBusy(false);

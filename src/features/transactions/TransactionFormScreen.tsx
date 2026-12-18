@@ -2,8 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown, Paperclip, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { pushBackHandler } from '@/app/back-stack';
+import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
@@ -15,7 +14,6 @@ import { ConfirmDialog } from '@/components/common/Overlay';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
 import { Switch } from '@/components/common/Switch';
-import { Tabs } from '@/components/common/Tabs';
 import { CategoryGlyph } from '@/components/finance/CategoryGlyph';
 import { CHARGE_LABEL } from '@/components/finance/labels';
 import { CurrencyField } from '@/components/forms/CurrencyField';
@@ -36,6 +34,7 @@ import { formatDate } from '@/utils/dates';
 import { cn } from '@/utils/cn';
 import { todayLocal } from '@/utils/dates';
 import { transactionFormSchema, type FormType, type TransactionFormValues } from './transaction-form-schema';
+import { PaymentMethodChips } from './PaymentMethodChips';
 import { useReferenceData } from './use-reference-data';
 
 const CHARGE_OPTIONS = (['annual_fee', 'interest', 'late_fee', 'gst', 'other'] as const).map((k) => ({
@@ -164,15 +163,27 @@ export function TransactionFormScreen() {
   const cardParam = params.get('card');
   const refundParam = params.get('refundOf');
   const pendingParam = params.get('pending');
+  // ?duplicate=ID starts a new entry filled in from an existing one (Duplicate on its page).
+  const duplicateParam = params.get('duplicate');
+  const duplicateId = editId === null && duplicateParam ? Number(duplicateParam) : null;
   const pendingId = editId === null && pendingParam ? Number(pendingParam) : null;
   const reference = useReferenceData();
   const existing = useLoad(async (s) => (editId !== null ? s.transactions.get(editId) : null), [editId]);
+  const duplicate = useLoad(
+    async (s) => (duplicateId !== null ? s.transactions.get(duplicateId) : null),
+    [duplicateId],
+  );
   const pending = useLoad(
     async (s) => (pendingId !== null ? s.recurring.draft(pendingId).catch(() => null) : null),
     [pendingId],
   );
 
-  if (reference.status === 'error' || existing.status === 'error' || pending.status === 'error') {
+  if (
+    reference.status === 'error' ||
+    existing.status === 'error' ||
+    pending.status === 'error' ||
+    duplicate.status === 'error'
+  ) {
     return (
       <ErrorState
         title="This form could not open"
@@ -181,7 +192,12 @@ export function TransactionFormScreen() {
       />
     );
   }
-  if (reference.status === 'loading' || existing.status === 'loading' || pending.status === 'loading') {
+  if (
+    reference.status === 'loading' ||
+    existing.status === 'loading' ||
+    pending.status === 'loading' ||
+    duplicate.status === 'loading'
+  ) {
     return <SkeletonRows count={4} label="Loading the form" />;
   }
   if (pendingId !== null && !pending.data) {
@@ -208,6 +224,7 @@ export function TransactionFormScreen() {
           reference={reference.data}
           existing={existing.data}
           refundOfDetail={original}
+          duplicateOf={duplicate.data}
           initialType={isFormType(typeParam) ? typeParam : 'expense'}
           initialCardId={cardParam ? Number(cardParam) : null}
           pending={
@@ -261,6 +278,7 @@ function TransactionForm({
   initialType,
   initialCardId,
   pending,
+  duplicateOf,
 }: {
   reference: Reference;
   existing: TransactionDetail | null;
@@ -269,6 +287,8 @@ function TransactionForm({
   initialCardId: number | null;
   /** A recurring entry being edited before it is confirmed. */
   pending: { id: number; name: string; input: TransactionInput } | null;
+  /** An entry to copy into a new one (dated today; saved as a new transaction). */
+  duplicateOf: TransactionDetail | null;
 }) {
   const refundOf: TransactionRecord | null = refundOfDetail?.transaction ?? null;
   const { services, changed } = useFinance();
@@ -276,13 +296,14 @@ function TransactionForm({
   const location = useLocation();
   const showSnackbar = useSnackbar();
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [moreOpen, setMoreOpen] = useState(
     Boolean(existing?.transaction.notes ?? existing?.transaction.merchant),
   );
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const moreId = useId();
+  // The action bar is drawn outside the form (in <body>), so the submit button names its form.
+  const formId = useId();
 
   const editingRefund = existing?.transaction.type === 'refund';
   const refundMode = refundOf !== null;
@@ -290,6 +311,7 @@ function TransactionForm({
   const defaults = useMemo<TransactionFormValues>(() => {
     if (existing) return valuesFrom(existing);
     if (pending) return valuesFromDraft(pending.input);
+    if (duplicateOf) return { ...valuesFrom(duplicateOf), date: todayLocal() };
     if (refundOf) {
       return {
         ...blankValues('refund'),
@@ -315,7 +337,7 @@ function TransactionForm({
       };
     }
     return { ...blank, accountId: card.id };
-  }, [existing, pending, refundOf, initialType, initialCardId, reference.accounts]);
+  }, [existing, pending, duplicateOf, refundOf, initialType, initialCardId, reference.accounts]);
 
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionFormSchema),
@@ -328,14 +350,6 @@ function TransactionForm({
   const shared = useWatch({ control, name: 'shared' });
   const accountId = useWatch({ control, name: 'accountId' });
   const paymentMethodId = useWatch({ control, name: 'paymentMethodId' });
-
-  // Android back asks before throwing away changes.
-  useEffect(() => {
-    if (!formState.isDirty || formState.isSubmitting) return;
-    return pushBackHandler(() => {
-      setConfirmDiscard(true);
-    });
-  }, [formState.isDirty, formState.isSubmitting]);
 
   const activeAccounts = reference.accounts.filter(
     (a) => a.isActive || a.id === accountId || a.id === existing?.transaction.toAccountId,
@@ -384,6 +398,28 @@ function TransactionForm({
       icon: <CategoryGlyph icon={c.icon} color={c.color} />,
     }));
 
+  // A new entry starts on the account used last for this type, or the only account that fits.
+  const isNewPlain = !existing && !pending && !refundOf;
+  useEffect(() => {
+    if (!isNewPlain || getValues('accountId') !== null) return;
+    let live = true;
+    const fits = accountOptions.map((o) => o.value);
+    void services.transactions
+      .list({ type }, 0)
+      .catch(() => [])
+      .then((rows) => {
+        if (!live || getValues('accountId') !== null) return;
+        const last = rows.find((r) => r.accountId !== null && fits.includes(r.accountId))?.accountId;
+        const pick = last ?? (fits.length === 1 ? fits[0] : undefined);
+        if (pick !== undefined) setValue('accountId', pick, { shouldValidate: false });
+      });
+    return () => {
+      live = false;
+    };
+    // Re-run only when the type changes; accountOptions follows it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, isNewPlain]);
+
   // Keep the payment method valid for the chosen account.
   useEffect(() => {
     if (!selectedAccount) return;
@@ -407,6 +443,11 @@ function TransactionForm({
   // decision, December 2026), including when the review was opened from a notification.
   const [confirming, setConfirming] = useState<TransactionFormValues | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+
+  // Leaving with unsaved changes (the back arrow, Android back, any link) asks first. A save is
+  // asynchronous, so by the time it navigates away it is "submitting" (or the confirm is busy),
+  // which lets that navigation through.
+  const blocker = useBlocker(formState.isDirty && !formState.isSubmitting && !confirmBusy);
 
   const save = async (values: TransactionFormValues) => {
     setSaveError(null);
@@ -489,7 +530,7 @@ function TransactionForm({
     : null;
 
   return (
-    <form noValidate onSubmit={(event) => void onSubmit(event)} className="grid gap-4">
+    <form id={formId} noValidate onSubmit={(event) => void onSubmit(event)} className="grid gap-4">
       {pending ? (
         <Banner tone="warn">
           Reviewing {pending.name}. Change anything you need; saving records it and marks the entry confirmed.
@@ -513,18 +554,46 @@ function TransactionForm({
           control={control}
           name="type"
           render={({ field }) => (
-            <Tabs
-              label="Transaction type"
-              options={existing?.transaction.type === 'refund' ? [] : typeOptions}
-              value={field.value === 'refund' ? 'expense' : field.value}
-              onChange={(next) => {
-                field.onChange(next);
-                if (next !== 'expense') setValue('shared', false);
-                setValue('categoryId', null);
-                setValue('accountId', null);
-                setValue('toAccountId', null);
-              }}
-            />
+            <div
+              role="tablist"
+              aria-label="Transaction type"
+              className="-mx-[var(--screen-pad)] flex gap-2 overflow-x-auto px-[var(--screen-pad)] [scrollbar-width:none]"
+            >
+              {(existing?.transaction.type === 'refund' ? [] : typeOptions).map((option) => {
+                const selected = (field.value === 'refund' ? 'expense' : field.value) === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      if (selected) return;
+                      field.onChange(option.value);
+                      if (option.value !== 'expense') setValue('shared', false);
+                      setValue('categoryId', null);
+                      setValue('accountId', null);
+                      setValue('toAccountId', null);
+                    }}
+                    className={cn(
+                      'min-h-[var(--control-h-compact)] shrink-0 rounded-pill px-5 text-sm font-semibold transition-colors duration-[var(--dur-short)]',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                      !selected && 'bg-paper-3 text-ink-2 hover:bg-rule',
+                      selected && option.value === 'expense' && 'bg-error-tint text-error',
+                      selected &&
+                        option.value === 'income' &&
+                        'bg-[color-mix(in_oklab,var(--color-income)_16%,var(--color-paper-2))] text-income',
+                      selected &&
+                        option.value !== 'expense' &&
+                        option.value !== 'income' &&
+                        'bg-accent-tint text-accent-text',
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           )}
         />
       )}
@@ -535,15 +604,20 @@ function TransactionForm({
         </Banner>
       ) : null}
 
-      <p className="text-sm text-muted">
-        Fields marked <span className="text-error">*</span> are required.
-      </p>
-
       <Controller
         control={control}
         name="amount"
         render={({ field, fieldState }) => (
-          <div className="grid gap-1 border-b-2 border-accent pb-2">
+          <div
+            className={cn(
+              'grid gap-1 border-b-2 pb-2 transition-colors duration-[var(--dur-short)]',
+              type === 'expense' || type === 'card_charge'
+                ? 'border-error'
+                : type === 'income' || type === 'cashback' || type === 'refund'
+                  ? 'border-income'
+                  : 'border-accent',
+            )}
+          >
             <label htmlFor="amount" className="text-sm font-medium text-ink-2">
               {shared ? 'Total bill' : 'Amount'}{' '}
               <span className="text-error" aria-hidden="true">
@@ -672,14 +746,17 @@ function TransactionForm({
         control={control}
         name="paymentMethodId"
         render={({ fieldState }) => (
-          <PickerField
-            label="Payment method"
-            required
-            options={methodOptions}
+          <PaymentMethodChips
+            methods={methodOptions.map((o) => ({
+              id: o.value,
+              name: o.label,
+              kind: methodById.get(o.value)?.kind ?? 'other',
+              detail: o.detail,
+            }))}
+            accountKind={selectedAccount?.kind ?? null}
             value={paymentMethodId}
             onChange={onPickMethod}
             error={fieldState.error?.message}
-            help="UPI changes the bank account you choose above, never a separate balance."
           />
         )}
       />
@@ -892,18 +969,18 @@ function TransactionForm({
       </div>
 
       <FormActionBar>
-        <Button
-          variant="secondary"
-
-          onClick={() => {
-            if (formState.isDirty) setConfirmDiscard(true);
-            else leave();
-          }}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" loading={formState.isSubmitting} loadingLabel="Saving">
-          {existing ? 'Save changes' : pending ? 'Confirm' : 'Save'}
+        <Button type="submit" form={formId} loading={formState.isSubmitting} loadingLabel="Saving">
+          {existing
+            ? 'Save changes'
+            : pending
+              ? 'Confirm'
+              : type === 'expense'
+                ? 'Save expense'
+                : type === 'income'
+                  ? 'Save income'
+                  : type === 'transfer'
+                    ? 'Save transfer'
+                    : 'Save'}
         </Button>
       </FormActionBar>
 
@@ -934,17 +1011,15 @@ function TransactionForm({
         </ConfirmDialog>
       ) : null}
       <ConfirmDialog
-        open={confirmDiscard}
+        open={blocker.state === 'blocked'}
         title="Discard changes?"
         confirmLabel="Discard"
         destructive
         onConfirm={() => {
-          setConfirmDiscard(false);
-          form.reset(defaults);
-          leave();
+          if (blocker.state === 'blocked') blocker.proceed();
         }}
         onCancel={() => {
-          setConfirmDiscard(false);
+          if (blocker.state === 'blocked') blocker.reset();
         }}
       >
         What you entered will not be saved.

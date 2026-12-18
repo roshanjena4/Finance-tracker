@@ -4,12 +4,13 @@ import { IpoService } from './ipo-service';
 import { NetWorthService } from './net-worth-service';
 import { RecurringService } from './recurring-service';
 import { ReportService } from './report-service';
-import { createFinance } from '@/test-utils/finance';
+import { createFinance, fund } from '@/test-utils/finance';
 
 const TODAY = '2026-12-14';
 
-async function setup() {
-  const f = await createFinance(); // SBI ₹50,000, ICICI ₹0, cash ₹2,000, opened 1 Dec 2026
+/** Accounts open on 1 Dec 2026 unless a test spends earlier. */
+async function setup(openingDate?: string) {
+  const f = await createFinance(openingDate); // SBI ₹50,000, ICICI ₹0, cash ₹2,000
   const reports = new ReportService(f.db, f.platform.files);
   const inv = new InvestmentService(f.db, f.platform.files);
   const card = await f.accounts.create({
@@ -216,7 +217,8 @@ describe('ReportService', () => {
   });
 
   it('compares two months in detail, including categories missing from one month', async () => {
-    const { f, reports } = await setup();
+    const { f, reports } = await setup('2026-01-01');
+    await fund(f, f.ids.cash, 100_000);
     await f.transactions.create({
       type: 'expense',
       date: '2026-11-15',
@@ -303,7 +305,7 @@ describe('ReportService', () => {
   });
 
   it('ranks this month’s spending categories, compares with last month and lists recent entries', async () => {
-    const { f, reports } = await setup();
+    const { f, reports } = await setup('2026-01-01');
     const spend = (date: string, amount: number, categoryId: number) =>
       f.transactions.create({
         type: 'expense',
@@ -351,7 +353,7 @@ describe('report figures added for the redesigned screens', () => {
   });
 
   it('analytics totals a period and averages spending per month', async () => {
-    const { f, reports } = await setup();
+    const { f, reports } = await setup('2026-01-01');
     const spend = (date: string, amount: number) =>
       f.transactions.create({
         type: 'expense',
@@ -372,7 +374,7 @@ describe('report figures added for the redesigned screens', () => {
   });
 
   it('says whether each headline change is good news: less spending is', async () => {
-    const { f, reports } = await setup();
+    const { f, reports } = await setup('2026-01-01');
     await f.transactions.create({
       type: 'expense',
       date: '2026-11-05',

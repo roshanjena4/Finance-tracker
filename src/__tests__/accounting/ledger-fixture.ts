@@ -1,10 +1,14 @@
+import { openingBalanceEntry } from '@/domain/accounting/posting-rules';
 import type { LedgerAccountId } from '@/domain/accounting/types';
 import { AccountBalanceService } from '@/services/account-balance-service';
 import { AccountingService, SYSTEM_ACCOUNTS } from '@/services/accounting-service';
 import { createUnlockedSecurity } from '@/test-utils/security';
 
-/** A fresh, migrated, unlocked database with a small chart of accounts. */
-export async function createLedger() {
+/**
+ * A fresh, migrated, unlocked database with a small chart of accounts. `sbiOpening` (paise) gives
+ * the SBI account an opening balance on 1 Jan 2026, for tests that spend from it.
+ */
+export async function createLedger(options: { sbiOpening?: number } = {}) {
   const { service } = await createUnlockedSecurity();
   const db = service.database;
   const accounting = new AccountingService(db);
@@ -29,6 +33,17 @@ export async function createLedger() {
     expense: (await accounting.accountByCode(SYSTEM_ACCOUNTS.expenses)).id,
     opening: (await accounting.accountByCode(SYSTEM_ACCOUNTS.openingBalances)).id,
   } satisfies Record<string, LedgerAccountId>;
+
+  if (options.sbiOpening !== undefined) {
+    await accounting.post(
+      openingBalanceEntry({
+        date: '2026-01-01',
+        account: accounts.sbi,
+        openingEquity: accounts.opening,
+        amount: options.sbiOpening,
+      }),
+    );
+  }
 
   return { db, accounting, balances, accounts };
 }

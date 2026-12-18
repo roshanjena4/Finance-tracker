@@ -47,7 +47,8 @@ export function PendingScreen() {
       showSnackbar({ text: kind === 'confirm' ? `${p.rule.name} recorded` : `${p.rule.name} skipped` });
     } catch (e) {
       setError(
-        e instanceof Error && (e.name === 'RecurringError' || e.name === 'TransactionError')
+        e instanceof Error &&
+          (e.name === 'RecurringError' || e.name === 'TransactionError' || e.name === 'BalanceError')
           ? `${p.rule.name}: ${e.message} Use Edit to fix it before confirming.`
           : 'It could not be saved. Try again.',
       );

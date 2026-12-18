@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { Banner } from '@/components/common/Banner';
@@ -72,6 +72,7 @@ export function EventFormScreen() {
     );
   }
   const type = h.investment.type;
+  if (type === 'loan_given') return <Navigate to={`/lent/${String(investmentId)}`} replace />;
   const withUnits = hasUnits(type) && (action === 'buy' || action === 'sell');
   const parsedUnits = parseUnits(units);
   const sellsAll =
@@ -141,7 +142,9 @@ export function EventFormScreen() {
       leave();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'InvestmentError' ? e.message : 'It could not be saved. Try again.',
+        e instanceof Error && (e.name === 'InvestmentError' || e.name === 'BalanceError')
+          ? e.message
+          : 'It could not be saved. Try again.',
       );
       setBusy(false);
     }

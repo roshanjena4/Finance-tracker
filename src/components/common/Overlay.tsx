@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { pushBackHandler } from '@/app/back-stack';
 import { cn } from '@/utils/cn';
+import { lockPageScroll } from './scroll-lock';
 import { Spinner } from './Spinner';
 import { IconButton } from './IconButton';
 
@@ -43,9 +44,14 @@ function ModalBase({
     }
     if (!open && dialog.open) dialog.close();
     if (!open) return;
-    return pushBackHandler(() => {
+    const unlock = lockPageScroll();
+    const removeBack = pushBackHandler(() => {
       onCloseRef.current();
     });
+    return () => {
+      removeBack();
+      unlock();
+    };
   }, [open]);
 
   return (
@@ -154,9 +160,112 @@ export interface BottomSheetProps {
   children: ReactNode;
 }
 
-/** For choosing, filtering and quick actions. At most 90% of the screen; scrolls inside. */
+const DISMISS_FRACTION = 0.25;
+const FLICK_SPEED = 0.6; // px per ms
+
+/**
+ * For choosing, filtering, editing and quick actions. At most 90% of the screen; scrolls inside.
+ * Swipe down to close (the same on every sheet): dragging the handle or title always moves the
+ * sheet; dragging its content moves it only once the content is scrolled to the top, so scrolling
+ * inside the sheet still works. Past a quarter of its height, or with a quick flick, it closes;
+ * otherwise it springs back. The close button, a tap outside and Android back still close it.
+ */
 export function BottomSheet({ open, title, onClose, children }: BottomSheetProps) {
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<number | null>(null);
+  const [closing, setClosing] = useState(false);
+  const gesture = useRef<{ y: number; x: number; t: number; fromBody: boolean; active: boolean } | null>(
+    null,
+  );
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  // A sheet that opens again starts in place (reset while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setClosing(false);
+      setDrag(null);
+    }
+  }
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || !open) return;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      const target = event.target;
+      if (event.touches.length !== 1 || !touch || !(target instanceof Element)) return;
+      // Controls keep their own gestures (sliders, text selection in fields).
+      if (target.closest('input, textarea, select, [role="slider"], [data-no-swipe]')) return;
+      const fromBody = bodyRef.current?.contains(target) ?? false;
+      gesture.current = { y: touch.clientY, x: touch.clientX, t: event.timeStamp, fromBody, active: false };
+    };
+    const onMove = (event: TouchEvent) => {
+      const g = gesture.current;
+      const touch = event.touches[0];
+      if (!g || !touch) return;
+      const dy = touch.clientY - g.y;
+      const dx = touch.clientX - g.x;
+      if (!g.active) {
+        if (dy < 8 || Math.abs(dx) > dy) {
+          if (dy < -8 || Math.abs(dx) > 8) gesture.current = null;
+          return;
+        }
+        // From the content, only when it is already scrolled to the top.
+        if (g.fromBody && (bodyRef.current?.scrollTop ?? 0) > 0) {
+          gesture.current = null;
+          return;
+        }
+        g.active = true;
+      }
+      if (event.cancelable) event.preventDefault();
+      setDrag(Math.max(0, dy));
+    };
+    const onEnd = (event: TouchEvent) => {
+      const g = gesture.current;
+      gesture.current = null;
+      const touch = event.changedTouches[0];
+      if (!g?.active || !touch) return;
+      const dy = Math.max(0, touch.clientY - g.y);
+      const speed = dy / Math.max(1, event.timeStamp - g.t);
+      const height = panel.offsetHeight || 1;
+      if (dy > height * DISMISS_FRACTION || speed > FLICK_SPEED) {
+        if (reduced) {
+          setDrag(null);
+          onCloseRef.current();
+          return;
+        }
+        setClosing(true);
+        setDrag(height);
+        window.setTimeout(() => {
+          onCloseRef.current();
+        }, 200);
+      } else {
+        setDrag(null);
+      }
+    };
+    panel.addEventListener('touchstart', onStart, { passive: true });
+    panel.addEventListener('touchmove', onMove, { passive: false });
+    panel.addEventListener('touchend', onEnd, { passive: true });
+    panel.addEventListener('touchcancel', onEnd, { passive: true });
+    return () => {
+      panel.removeEventListener('touchstart', onStart);
+      panel.removeEventListener('touchmove', onMove);
+      panel.removeEventListener('touchend', onEnd);
+      panel.removeEventListener('touchcancel', onEnd);
+    };
+  }, [open]);
+
+  const following = drag !== null && !closing;
   return (
     <ModalBase
       open={open}
@@ -164,7 +273,14 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
       labelledBy={titleId}
       className="fixed inset-x-0 bottom-0 mx-auto mt-auto w-full max-w-[var(--list-max)]"
     >
-      <div className="pb-safe grid max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] rounded-t-sheet bg-paper-2 shadow-sheet">
+      <div
+        ref={panelRef}
+        className={cn(
+          'pb-safe grid max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)] rounded-t-sheet bg-paper-2 shadow-sheet',
+          !following && 'transition-transform duration-[var(--dur-short)] ease-[var(--ease-out)]',
+        )}
+        style={drag !== null ? { transform: `translateY(${String(drag)}px)` } : undefined}
+      >
         <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-pill bg-field-edge" />
         <div className="flex items-center justify-between gap-2 py-1 pl-4 pr-1">
           <h2 id={titleId} className="text-md">
@@ -174,7 +290,9 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
             <X className="size-6" aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="overflow-y-auto px-4 pb-6">{children}</div>
+        <div ref={bodyRef} className="overflow-y-auto overscroll-contain px-4 pb-6">
+          {children}
+        </div>
       </div>
     </ModalBase>
   );

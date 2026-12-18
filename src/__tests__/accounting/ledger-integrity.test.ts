@@ -34,7 +34,7 @@ describe('corrections', () => {
   });
 
   it('cannot reverse twice, or reverse a reversal', async () => {
-    const { accounting, accounts } = await createLedger();
+    const { accounting, accounts } = await createLedger({ sbiOpening: rupees(10_000) });
     const id = await accounting.post(
       expenseEntry({ date: MARCH, amount: rupees(500), from: accounts.sbi, expense: accounts.expense }),
     );
@@ -44,7 +44,7 @@ describe('corrections', () => {
   });
 
   it('editing reverses the original and posts a linked correction', async () => {
-    const { accounting, balances, accounts } = await createLedger();
+    const { accounting, balances, accounts } = await createLedger({ sbiOpening: rupees(10_000) });
     const id = await accounting.post(
       expenseEntry({ date: MARCH, amount: rupees(500), from: accounts.sbi, expense: accounts.expense }),
     );
@@ -58,7 +58,7 @@ describe('corrections', () => {
   });
 
   it('a failed edit changes nothing at all', async () => {
-    const { accounting, balances, accounts } = await createLedger();
+    const { accounting, balances, accounts } = await createLedger({ sbiOpening: rupees(10_000) });
     const id = await accounting.post(
       expenseEntry({ date: MARCH, amount: rupees(500), from: accounts.sbi, expense: accounts.expense }),
     );
@@ -74,7 +74,7 @@ describe('corrections', () => {
   });
 
   it('audits postings, reversals and edits without amounts', async () => {
-    const { db, accounting, accounts } = await createLedger();
+    const { db, accounting, accounts } = await createLedger({ sbiOpening: rupees(10_000) });
     const id = await accounting.post(
       expenseEntry({ date: MARCH, amount: rupees(500), from: accounts.sbi, expense: accounts.expense }),
     );
@@ -88,6 +88,7 @@ describe('corrections', () => {
       )
     ).map((r) => r.event_type);
     expect(events).toEqual([
+      'ledger.entry_posted', // the opening balance
       'ledger.entry_posted',
       'ledger.entry_reversed',
       'ledger.entry_posted',
@@ -204,7 +205,7 @@ describe('database guards (bypassing the services)', () => {
   });
 
   it('will not change or delete posted entries or their lines', async () => {
-    const { db, accounting, accounts } = await createLedger();
+    const { db, accounting, accounts } = await createLedger({ sbiOpening: rupees(10_000) });
     const id = await accounting.post(
       expenseEntry({ date: MARCH, amount: rupees(500), from: accounts.sbi, expense: accounts.expense }),
     );
@@ -241,7 +242,7 @@ describe('database guards (bypassing the services)', () => {
   });
 
   it('will not change the type of an account that has entries', async () => {
-    const { db, accounting, accounts } = await createLedger();
+    const { db, accounting, accounts } = await createLedger({ sbiOpening: rupees(10_000) });
     await accounting.post(
       expenseEntry({ date: MARCH, amount: 100, from: accounts.sbi, expense: accounts.expense }),
     );

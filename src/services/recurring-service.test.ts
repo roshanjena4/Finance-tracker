@@ -1,6 +1,6 @@
 import { BudgetService } from './budget-service';
 import { RecurringService, type RecurringRuleInput } from './recurring-service';
-import { balanceOf, createFinance } from '@/test-utils/finance';
+import { balanceOf, createFinance, fund } from '@/test-utils/finance';
 
 async function setup() {
   const f = await createFinance();
@@ -78,18 +78,19 @@ describe('RecurringService', () => {
 
   it('confirms an edited version, skips, and clears a backlog', async () => {
     const { f, recurring, rent } = await setup();
+    await fund(f, f.ids.sbi, 5_000_000);
     await recurring.create(rent());
     await recurring.generate('2026-12-14');
     const [first, second] = await recurring.pendingList();
     if (!first || !second) throw new Error('missing');
     const { input } = await recurring.draft(first.id);
     await recurring.confirm(first.id, { ...input, amount: 1_450_000 });
-    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 - 1_450_000);
+    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 + 5_000_000 - 1_450_000);
     await recurring.skip(second.id);
     await expect(recurring.skip(second.id)).rejects.toMatchObject({ reason: 'not-pending' });
     expect(await recurring.skipBefore('2026-12-01')).toBe(1);
     expect((await recurring.pendingList()).map((p) => p.dueDate)).toEqual(['2026-12-05']);
-    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 - 1_450_000);
+    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 + 5_000_000 - 1_450_000);
   });
 
   it('a failed confirmation leaves the entry waiting and records nothing', async () => {
@@ -131,7 +132,7 @@ describe('RecurringService', () => {
 
   it('deleting a rule removes waiting entries and keeps confirmed transactions', async () => {
     const { f, recurring, rent } = await setup();
-    const id = await recurring.create(rent({ startDate: '2026-11-05' }));
+    const id = await recurring.create(rent({ startDate: '2026-12-05' }));
     await recurring.generate('2026-12-14');
     const [first] = await recurring.pendingList();
     if (!first) throw new Error('missing');

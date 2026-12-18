@@ -103,7 +103,7 @@ function ReminderForm({
       leave();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'ReminderError'
+        e instanceof Error && (e.name === 'ReminderError' || e.name === 'BalanceError')
           ? e.message
           : 'The reminder could not be saved. Try again.',
       );

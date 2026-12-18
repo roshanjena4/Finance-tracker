@@ -81,7 +81,9 @@ export function EditDetailsSheet({
       onSaved();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'InvestmentError' ? e.message : 'The details could not be saved.',
+        e instanceof Error && (e.name === 'InvestmentError' || e.name === 'BalanceError')
+          ? e.message
+          : 'The details could not be saved.',
       );
       setBusy(false);
     }

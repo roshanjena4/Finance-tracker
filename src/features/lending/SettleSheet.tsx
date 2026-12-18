@@ -1,103 +1,23 @@
-import { HandCoins } from 'lucide-react';
 import { useState } from 'react';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
-import { AmountText } from '@/components/common/AmountText';
 import { Banner } from '@/components/common/Banner';
 import { Button } from '@/components/common/Button';
-import { EmptyState } from '@/components/common/EmptyState';
-import { ErrorState } from '@/components/common/ErrorState';
 import { BottomSheet } from '@/components/common/Overlay';
-import { SkeletonRows } from '@/components/common/SkeletonRows';
-import { useSnackbar } from '@/components/common/snackbar-context';
 import { CurrencyField } from '@/components/forms/CurrencyField';
 import { PickerField } from '@/components/forms/PickerField';
 import { TextField } from '@/components/forms/TextField';
 import { formatINR, parseRupeesToPaise } from '@/domain/money/money';
 import { methodFitsAccount } from '@/domain/transactions/types';
-import type { PersonOwed } from '@/services/people-service';
 import { todayLocal } from '@/utils/dates';
 
-/**
- * Wealth › Owed to you: what people owe you from shared expenses, and recording their payments
- * (moved out of Investments, December 2026). The same records as before; counted once, under
- * assets, as "owed to you".
- */
-export function OwedPanel() {
-  const owed = useLoad((s) => s.people.owed(), []);
-  const [settling, setSettling] = useState<PersonOwed | null>(null);
-  const { changed } = useFinance();
-  const showSnackbar = useSnackbar();
-
-  if (owed.status === 'loading') return <SkeletonRows count={3} label="Loading what you are owed" />;
-  if (owed.status === 'error')
-    return (
-      <ErrorState title="This could not load" message="Your data is safe. Try again." onRetry={owed.retry} />
-    );
-  const owing = owed.data.filter((o) => o.shared > 0);
-  const total = owing.reduce((sum, o) => sum + o.shared, 0);
-
-  return (
-    <div className="grid gap-4">
-      {owing.length === 0 ? (
-        <EmptyState icon={<HandCoins />} title="Nobody owes you anything">
-          <p>
-            When you split an expense with someone, what they owe you appears here until they pay you back.
-          </p>
-        </EmptyState>
-      ) : (
-        <>
-          <div className="grid gap-1 rounded-card bg-paper-2 p-4 shadow-raised">
-            <span className="text-sm text-muted">Owed to you from shared expenses</span>
-            <AmountText value={total} kind="owed" size="headline" />
-          </div>
-          <ul className="grid gap-2">
-            {owing.map((o) => (
-              <li
-                key={o.personId}
-                className="flex min-h-[var(--row-2)] items-center justify-between gap-3 rounded-card bg-paper-2 px-4 py-3 shadow-raised"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{o.name}</span>
-                  <AmountText value={o.shared} kind="owed" />
-                </span>
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => {
-                    setSettling(o);
-                  }}
-                >
-                  Record payment
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {settling ? (
-        <SettleSheet
-          person={settling}
-          onClose={() => {
-            setSettling(null);
-          }}
-          onSaved={() => {
-            setSettling(null);
-            changed();
-            showSnackbar({ text: 'Payment recorded' });
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function SettleSheet({
+/** Someone paid back what they owe from shared expenses (moved from the old Owed to you tab). */
+export function SettleSheet({
   person,
   onClose,
   onSaved,
 }: {
-  person: PersonOwed;
+  person: { personId: number; name: string; shared: number };
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -181,7 +101,9 @@ function SettleSheet({
               .then(onSaved)
               .catch((e: unknown) => {
                 setError(
-                  e instanceof Error && e.name === 'PeopleError' ? e.message : 'It could not be saved.',
+                  e instanceof Error && (e.name === 'PeopleError' || e.name === 'BalanceError')
+                    ? e.message
+                    : 'It could not be saved.',
                 );
                 setBusy(false);
               });

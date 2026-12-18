@@ -7,7 +7,6 @@ import { BottomSheet } from '@/components/common/Overlay';
 import { PickerField } from '@/components/forms/PickerField';
 import { TextField } from '@/components/forms/TextField';
 import { AddFab } from '@/components/layout/AddFab';
-import { useSwipeTabs } from '@/components/layout/screen-chrome';
 import { cn } from '@/utils/cn';
 import { TYPE_LABEL } from '@/components/finance/labels';
 import { formatDate } from '@/utils/dates';
@@ -16,7 +15,7 @@ import { TransactionList } from './TransactionList';
 import { useReferenceData } from './use-reference-data';
 import { PendingStrip } from '@/features/recurring/PendingStrip';
 
-/** The quick filters above the list (owner's brief, December 2026), swipeable like tabs. */
+/** The quick filters above the list (owner's brief, December 2026). */
 const QUICK = [
   { value: 'all', label: 'All', params: {} },
   { value: 'expense', label: 'Expenses', params: { kind: 'expense' } },
@@ -78,7 +77,6 @@ export function TransactionsScreen() {
   };
 
   const quick = quickOf(params);
-  const quickIndex = QUICK.findIndex((q) => q.value === quick);
   const chooseQuick = useCallback(
     (index: number) => {
       const option = QUICK[index];
@@ -96,7 +94,6 @@ export function TransactionsScreen() {
     },
     [setParams],
   );
-  useSwipeTabs(Math.max(quickIndex, 0), QUICK.length, chooseQuick);
 
   const data = reference.status === 'ready' ? reference.data : null;
   const applied: { key: string; label: string }[] = [];
@@ -127,81 +124,85 @@ export function TransactionsScreen() {
   return (
     <div className="grid gap-3 pb-20">
       <PendingStrip />
-      <div className="flex min-h-[var(--control-h)] items-center gap-2 rounded-pill bg-paper-2 pr-1 pl-4 shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]">
-        <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Search transactions"
-          placeholder="Search description, merchant, notes"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-          className="w-0 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
-        />
-        {query ? (
-          <button
-            type="button"
-            aria-label="Clear search"
-            className="grid size-9 place-items-center rounded-pill text-muted hover:bg-paper-3"
-            onClick={() => {
-              setQuery('');
+      {/* Search and filters stay under the header while the list scrolls beneath (sticky, solid
+          background so rows never show through). */}
+      <div className="sticky top-[calc(var(--topbar-h)+max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)))] z-[var(--z-raised)] -mx-[var(--screen-pad)] grid gap-3 bg-paper px-[var(--screen-pad)] pt-1 pb-3">
+        <div className="flex min-h-[var(--control-h)] items-center gap-2 rounded-pill bg-paper-2 pr-1 pl-4 shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]">
+          <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search transactions"
+            placeholder="Search description, merchant, notes"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
             }}
-          >
-            <X className="size-5" aria-hidden="true" />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-label={applied.length > 0 ? `Filters, ${String(applied.length)} applied` : 'Filters'}
-          className="relative grid size-10 place-items-center rounded-pill text-ink-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
-          onClick={() => {
-            setSheetOpen(true);
-          }}
-        >
-          <SlidersHorizontal className="size-5" aria-hidden="true" />
-          {applied.length > 0 ? (
-            <span
-              aria-hidden="true"
-              className="absolute top-1.5 right-1.5 size-2 rounded-pill bg-accent-text"
-            />
+            className="w-0 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              className="grid size-9 place-items-center rounded-pill text-muted hover:bg-paper-3"
+              onClick={() => {
+                setQuery('');
+              }}
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
           ) : null}
-        </button>
-      </div>
-      <div
-        role="group"
-        aria-label="Show"
-        className="-mx-[var(--screen-pad)] flex gap-2 overflow-x-auto px-[var(--screen-pad)] [scrollbar-width:none]"
-      >
-        {QUICK.map((q) => (
           <button
-            key={q.value}
             type="button"
-            aria-pressed={quick === q.value}
+            aria-label={applied.length > 0 ? `Filters, ${String(applied.length)} applied` : 'Filters'}
+            className="relative grid size-10 place-items-center rounded-pill text-ink-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
             onClick={() => {
-              chooseQuick(QUICK.indexOf(q));
+              setSheetOpen(true);
             }}
-            className={cn(
-              'min-h-[var(--control-h-compact)] shrink-0 rounded-pill px-4 text-sm font-medium transition-colors duration-[var(--dur-short)]',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-              quick === q.value ? 'bg-accent-tint text-accent-text' : 'bg-paper-3 text-ink-2 hover:bg-rule',
-            )}
           >
-            {q.label}
+            <SlidersHorizontal className="size-5" aria-hidden="true" />
+            {applied.length > 0 ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 size-2 rounded-pill bg-accent-text"
+              />
+            ) : null}
           </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        {applied.map((a) => (
-          <Chip
-            key={a.key}
-            onRemove={() => {
-              setParam(a.key, null);
-            }}
-          >
-            {a.label}
-          </Chip>
-        ))}
+        </div>
+        <div
+          role="group"
+          aria-label="Show"
+          className="-mx-[var(--screen-pad)] flex gap-2 overflow-x-auto px-[var(--screen-pad)] [scrollbar-width:none]"
+        >
+          {QUICK.map((q) => (
+            <button
+              key={q.value}
+              type="button"
+              aria-pressed={quick === q.value}
+              onClick={() => {
+                chooseQuick(QUICK.indexOf(q));
+              }}
+              className={cn(
+                'min-h-[var(--control-h-compact)] shrink-0 rounded-pill px-4 text-sm font-medium transition-colors duration-[var(--dur-short)]',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                quick === q.value ? 'bg-accent-tint text-accent-text' : 'bg-paper-3 text-ink-2 hover:bg-rule',
+              )}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {applied.map((a) => (
+            <Chip
+              key={a.key}
+              onRemove={() => {
+                setParam(a.key, null);
+              }}
+            >
+              {a.label}
+            </Chip>
+          ))}
+        </div>
       </div>
 
       <TransactionList

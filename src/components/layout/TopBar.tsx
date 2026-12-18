@@ -13,15 +13,17 @@ export interface TopBarProps {
   menu?: readonly HeaderMenuItem[] | undefined;
   /** How many notifications need attention; shows a dot on the bell. */
   alerts?: number;
-  /** One screen-specific icon action before the bell. */
+  /** One screen-specific icon action before the bell (e.g. the pencil to edit). */
   action?: ScreenHeader['action'];
+  /** The bell shows on the five tab screens only. */
+  showBell?: boolean;
 }
 
 /**
  * The header: back arrow on pushed screens, the screen's name, its ⋮ menu if any, and the
  * notifications bell (owner's decision, December 2026: no other header actions).
  */
-export function TopBar({ title, back = false, menu, alerts = 0, action }: TopBarProps) {
+export function TopBar({ title, back = false, menu, alerts = 0, action, showBell = true }: TopBarProps) {
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
 
@@ -62,21 +64,23 @@ export function TopBar({ title, back = false, menu, alerts = 0, action }: TopBar
           </IconButton>
         ) : null}
         {menu && menu.length > 0 ? <HeaderMenu items={menu} /> : null}
-        <IconButton
-          label={alerts > 0 ? `Notifications, ${String(alerts)} need attention` : 'Notifications'}
-          className="relative"
-          onClick={() => {
-            void navigate('/notifications');
-          }}
-        >
-          <Bell className="size-6" aria-hidden="true" />
-          {alerts > 0 ? (
-            <span
-              aria-hidden="true"
-              className="absolute top-2.5 right-2.5 size-2.5 rounded-pill bg-error ring-2 ring-paper"
-            />
-          ) : null}
-        </IconButton>
+        {showBell ? (
+          <IconButton
+            label={alerts > 0 ? `Notifications, ${String(alerts)} need attention` : 'Notifications'}
+            className="relative"
+            onClick={() => {
+              void navigate('/notifications');
+            }}
+          >
+            <Bell className="size-6" aria-hidden="true" />
+            {alerts > 0 ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2.5 right-2.5 size-2.5 rounded-pill bg-error ring-2 ring-paper"
+              />
+            ) : null}
+          </IconButton>
+        ) : null}
       </div>
     </header>
   );

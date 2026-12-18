@@ -230,60 +230,61 @@ export class InvestmentService {
   }
 
   async create(input: CreateInvestmentInput): Promise<number> {
+    return this.db.transaction((tx) => this.createIn(tx, input));
+  }
+
+  /** For services that save more alongside (loans given: terms and witnesses). */
+  async createIn(tx: SqlExecutor, input: CreateInvestmentInput): Promise<number> {
     this.validateDetails(input);
-    return this.db.transaction(async (tx) => {
-      let personId: number | null = null;
-      if (input.type === 'loan_given') personId = await this.personIdFor(tx, input.personName ?? '');
-      const ledgerAccountId = await this.accounting.createAccountIn(tx, {
-        code: `asset:investment:${globalThis.crypto.randomUUID()}`,
-        name: input.name.trim(),
-        type: 'asset',
-        subtype: subtypeFor(input.type),
-      });
-      const id = await new InvestmentRepository(tx).insert({
-        type: input.type,
-        name: input.name.trim(),
-        institution: clean(input.institution),
-        symbol: clean(input.symbol),
-        personId,
-        openedOn: input.openedOn,
-        metal: input.type === 'physical_metal' ? (input.metal ?? null) : null,
-        purity: input.type === 'physical_metal' ? (clean(input.purity) ?? null) : null,
-        weightMg: input.type === 'physical_metal' ? (input.weightMg ?? null) : null,
-        ratePerGramPaise: input.type === 'physical_metal' ? (input.ratePerGramPaise ?? null) : null,
-        makingChargesPaise: input.type === 'physical_metal' ? (input.makingChargesPaise ?? null) : null,
-        gstPaise: input.type === 'physical_metal' ? (input.gstPaise ?? null) : null,
-        interestRateBps: input.interestRateBps ?? null,
-        maturityDate: input.maturityDate ?? null,
-        maturityAmountPaise: input.maturityAmountPaise ?? null,
-        installmentPaise: input.installmentPaise ?? null,
-        expectedRepaymentDate: input.expectedRepaymentDate ?? null,
-        notes: clean(input.notes),
-        ledgerAccountId,
-        now: this.iso(),
-      });
-      if (input.initial) {
-        const i = input.initial;
-        const action: InvestmentAction =
-          i.funding === 'account' ? 'buy' : i.funding === 'existing' ? 'opening' : 'salary_contribution';
-        await this.recordIn(
-          tx,
-          id,
-          {
-            action,
-            date: i.date,
-            amount: i.amount,
-            ...(i.funding === 'account'
-              ? { accountId: i.accountId, paymentMethodId: i.paymentMethodId }
-              : {}),
-            ...(i.funding === 'salary' ? { categoryId: i.categoryId } : {}),
-            ...(i.funding !== 'salary' ? { unitsMilli: i.unitsMilli ?? null } : {}),
-          },
-          { initial: true },
-        );
-      }
-      return id;
+    let personId: number | null = null;
+    if (input.type === 'loan_given') personId = await this.personIdFor(tx, input.personName ?? '');
+    const ledgerAccountId = await this.accounting.createAccountIn(tx, {
+      code: `asset:investment:${globalThis.crypto.randomUUID()}`,
+      name: input.name.trim(),
+      type: 'asset',
+      subtype: subtypeFor(input.type),
     });
+    const id = await new InvestmentRepository(tx).insert({
+      type: input.type,
+      name: input.name.trim(),
+      institution: clean(input.institution),
+      symbol: clean(input.symbol),
+      personId,
+      openedOn: input.openedOn,
+      metal: input.type === 'physical_metal' ? (input.metal ?? null) : null,
+      purity: input.type === 'physical_metal' ? (clean(input.purity) ?? null) : null,
+      weightMg: input.type === 'physical_metal' ? (input.weightMg ?? null) : null,
+      ratePerGramPaise: input.type === 'physical_metal' ? (input.ratePerGramPaise ?? null) : null,
+      makingChargesPaise: input.type === 'physical_metal' ? (input.makingChargesPaise ?? null) : null,
+      gstPaise: input.type === 'physical_metal' ? (input.gstPaise ?? null) : null,
+      interestRateBps: input.interestRateBps ?? null,
+      maturityDate: input.maturityDate ?? null,
+      maturityAmountPaise: input.maturityAmountPaise ?? null,
+      installmentPaise: input.installmentPaise ?? null,
+      expectedRepaymentDate: input.expectedRepaymentDate ?? null,
+      notes: clean(input.notes),
+      ledgerAccountId,
+      now: this.iso(),
+    });
+    if (input.initial) {
+      const i = input.initial;
+      const action: InvestmentAction =
+        i.funding === 'account' ? 'buy' : i.funding === 'existing' ? 'opening' : 'salary_contribution';
+      await this.recordIn(
+        tx,
+        id,
+        {
+          action,
+          date: i.date,
+          amount: i.amount,
+          ...(i.funding === 'account' ? { accountId: i.accountId, paymentMethodId: i.paymentMethodId } : {}),
+          ...(i.funding === 'salary' ? { categoryId: i.categoryId } : {}),
+          ...(i.funding !== 'salary' ? { unitsMilli: i.unitsMilli ?? null } : {}),
+        },
+        { initial: true },
+      );
+    }
+    return id;
   }
 
   private async personIdFor(tx: SqlExecutor, name: string): Promise<number> {
@@ -339,6 +340,11 @@ export class InvestmentService {
   /** Records an event (buy more, sell, interest, dividend, withdrawal, repayment, charge). */
   async record(investmentId: number, input: EventInput): Promise<number> {
     return this.db.transaction((tx) => this.recordIn(tx, investmentId, input, { initial: false }));
+  }
+
+  /** An ordinary event inside the caller's transaction (a loan repayment of interest and principal). */
+  async recordWithin(tx: SqlExecutor, investmentId: number, input: EventInput): Promise<number> {
+    return this.recordIn(tx, investmentId, input, { initial: false });
   }
 
   /** For services that save more alongside (IPO allotment). */

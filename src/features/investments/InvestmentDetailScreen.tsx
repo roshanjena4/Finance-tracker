@@ -1,7 +1,7 @@
 import { FileText, Paperclip, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { EditDetailsSheet } from './EditDetailsSheet';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { useFinance } from '@/app/data/finance-context';
 import { useLoad } from '@/app/data/use-load';
 import { AmountText } from '@/components/common/AmountText';
@@ -75,6 +75,8 @@ export function InvestmentDetailScreen() {
     );
   const { holding: h, events, valuations, attachments } = data.data;
   const inv = h.investment;
+  // Loans given have their own page under Wealth › Lent (December 2026).
+  if (inv.type === 'loan_given') return <Navigate to={`/lent/${String(inv.id)}`} replace />;
   const market = isMarketValued(inv.type);
   const actions = inv.status === 'active' ? ACTIONS_BY_TYPE[inv.type] : [];
 
@@ -102,7 +104,7 @@ export function InvestmentDetailScreen() {
       ) : null}
 
       <dl className="divide-y divide-rule">
-        <Row label={inv.type === 'loan_given' ? 'Still owed' : 'Cost of what you hold'}>
+        <Row label="Cost of what you hold">
           <AmountText value={h.book} />
         </Row>
         {market ? (
@@ -317,7 +319,9 @@ export function InvestmentDetailScreen() {
             })
             .catch((e: unknown) => {
               setError(
-                e instanceof Error && e.name === 'InvestmentError' ? e.message : 'It could not be deleted.',
+                e instanceof Error && (e.name === 'InvestmentError' || e.name === 'BalanceError')
+                  ? e.message
+                  : 'It could not be deleted.',
               );
             })
             .finally(() => {

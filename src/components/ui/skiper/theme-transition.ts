@@ -2,12 +2,13 @@
  * Adapted from Skiper UI "Theme toggle btn" (skiper26, free component), https://skiper-ui.com/v1/skiper26
  * Attribution: Skiper UI (shown in Settings › About).
  *
- * Kept: the View Transitions reveal (the "circle" variant: the new theme grows as a circle).
+ * Kept: the View Transitions reveal, now the "polygon" variant from the top-right with blur
+ * (owner's choice, December 2026: <ThemeToggleButton variant="polygon" start="top-right" blur />):
+ * the published clip-path polygons and the 8px → 4px → 0 blur, 0.7 s.
  * Changed for this app (UI_DESIGN_GUIDELINES §24):
- * - The circle grows from the control that was pressed, not a fixed corner.
  * - No next-themes: the caller passes a function that applies the mode (data-mode on <html>).
  * - No remote GIF variant (the app is offline) and no demo options panel.
- * - Duration and easing come from tokens.css (--dur-long, --ease-out), not 0.7s expo.
+ * - Easing from tokens.css (--ease-out) instead of the demo's --expo-out variable.
  * - Instant swap under prefers-reduced-motion or where View Transitions are unsupported.
  */
 
@@ -44,37 +45,46 @@ function readToken(name: string, fallback: string): string {
   return value || fallback;
 }
 
-function parseMs(value: string): number {
-  const n = Number.parseFloat(value);
-  if (Number.isNaN(n)) return 420;
-  return value.endsWith('ms') ? n : n * 1000;
-}
-
 export function supportsThemeReveal(): boolean {
   return typeof document.startViewTransition === 'function' && !prefersReducedMotion();
 }
 
+/** skiper26's polygon clip paths for start="top-right": one sweep into dark, the mirror into light. */
+const POLYGON_TOP_RIGHT = {
+  dark: {
+    from: 'polygon(150% -71%, 250% 71%, 250% 71%, 150% -71%)',
+    to: 'polygon(150% -71%, 250% 71%, 50% 171%, -71% 50%)',
+  },
+  light: {
+    from: 'polygon(-71% 50%, 50% 171%, 50% 171%, -71% 50%)',
+    to: 'polygon(-71% 50%, 50% 171%, 250% 71%, 150% -71%)',
+  },
+} as const;
+const DURATION_MS = 700;
+
 /**
- * Applies a theme change, revealing the new theme as a circle that grows from `origin`.
- * `apply` must update the DOM synchronously (set data-mode on <html>).
+ * Applies a theme change, revealing the new theme as a polygon sweeping in from the top-right
+ * corner, sharpening from a blur as it goes. `apply` must update the DOM synchronously (set
+ * data-mode on <html>). `toDark` picks the sweep. This variant always starts at the top-right.
  */
-export function revealThemeChange(apply: () => void, origin?: RevealOrigin): void {
+export function revealThemeChange(apply: () => void, toDark = false): void {
   if (!supportsThemeReveal()) {
     apply();
     return;
   }
   ensureStyles();
-  const x = origin?.x ?? window.innerWidth / 2;
-  const y = origin?.y ?? window.innerHeight / 2;
-  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-
+  const path = toDark ? POLYGON_TOP_RIGHT.dark : POLYGON_TOP_RIGHT.light;
   const transition = document.startViewTransition(apply);
   transition.ready
     .then(() => {
       document.documentElement.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        [
+          { clipPath: path.from, filter: 'blur(8px)' },
+          { filter: 'blur(4px)', offset: 0.5 },
+          { clipPath: path.to, filter: 'blur(0px)' },
+        ],
         {
-          duration: parseMs(readToken('--dur-long', '420ms')),
+          duration: DURATION_MS,
           easing: readToken('--ease-out', 'ease-out'),
           pseudoElement: '::view-transition-new(root)',
         },

@@ -45,12 +45,22 @@ describe('security flows', () => {
     const saveButton = screen.getByRole('button', { name: 'I have saved it' });
     expect(saveButton).toBeDisabled();
     await userEvent.click(screen.getByRole('checkbox', { name: 'I have written down my recovery key' }));
-    const check = screen.getByLabelText(/Type the last group/);
+    // A random group is asked for, by its number.
+    const check = screen.getByLabelText(/Type group \d of 8, to check/);
+    const asked = Number(
+      /group (\d) of/.exec(
+        check.getAttribute('aria-label') ??
+          document.querySelector(`label[for="${check.id}"]`)?.textContent ??
+          '',
+      )?.[1],
+    );
+    expect(asked).toBeGreaterThanOrEqual(1);
+    expect(asked).toBeLessThanOrEqual(8);
     await userEvent.type(check, 'ZZZZ');
     await userEvent.click(saveButton);
-    expect(await screen.findByText(/does not match the last group/)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`does not match group ${String(asked)}`))).toBeInTheDocument();
     await userEvent.clear(check);
-    await userEvent.type(check, groups.at(-1) ?? '');
+    await userEvent.type(check, groups[asked - 1] ?? '');
     await userEvent.click(saveButton);
 
     expect(await screen.findByText('App content')).toBeInTheDocument();

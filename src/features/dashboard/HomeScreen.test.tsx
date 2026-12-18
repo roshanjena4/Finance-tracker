@@ -80,7 +80,7 @@ describe('Home', () => {
     expect(params.get('category')).toBe(String(f.ids.food));
   });
 
-  it('lists entries waiting for review under Coming up, each with a Review action', async () => {
+  it('Coming up offers Confirm, Edit and Skip for an entry; Confirm asks first and records it once', async () => {
     const f = await createFinance();
     const recurring = new RecurringService(f.db, f.platform.files);
     await recurring.create({
@@ -93,19 +93,31 @@ describe('Home', () => {
       paymentMethodId: f.ids.gpay,
       frequency: 'monthly',
       every: 1,
-      startDate: '2026-01-01',
+      startDate: today,
       endDate: null,
     });
     await recurring.generate(today);
     const [first] = await recurring.pendingList();
     if (!first) throw new Error('no pending entry');
-    const router = renderHome(f);
+    renderHome(f);
     const upcoming = await screen.findByRole('region', { name: 'Coming up' });
-    const review = within(upcoming).getAllByRole('link', { name: 'Review' })[0];
-    if (!review) throw new Error('no Review action');
-    await userEvent.click(review);
-    expect(router.state.location.pathname + router.state.location.search).toBe(
+    expect(within(upcoming).getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
       `/transactions/new?pending=${String(first.id)}`,
     );
+    expect(within(upcoming).getByRole('button', { name: 'Skip' })).toBeInTheDocument();
+
+    await userEvent.click(within(upcoming).getByRole('button', { name: 'Confirm' }));
+    let dialog = await screen.findByRole('alertdialog', { name: 'Confirm Room rent?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(await recurring.pendingCount()).toBe(1);
+
+    await userEvent.click(within(upcoming).getByRole('button', { name: 'Confirm' }));
+    dialog = await screen.findByRole('alertdialog', { name: 'Confirm Room rent?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm entry' }));
+    await vi.waitFor(async () => {
+      expect(await recurring.pendingCount()).toBe(0);
+    });
+    expect((await f.accounts.get(f.ids.sbi))?.balance).toBe(5_000_000 - 1_200_000);
   });
 });

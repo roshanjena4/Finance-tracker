@@ -104,7 +104,7 @@ describe('Phase 10 review fixes', () => {
   });
 
   it('a sale is checked against the holding on its date, and money in cannot be deleted under a later sale', async () => {
-    const f = await createFinance();
+    const f = await createFinance('2025-12-01');
     const inv = new InvestmentService(f.db, f.platform.files);
     const fromSbi = { accountId: f.ids.sbi, paymentMethodId: f.ids.bankTransfer };
     const stock = await inv.create({

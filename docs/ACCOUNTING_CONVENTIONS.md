@@ -189,6 +189,35 @@ A repayment can't exceed what is still owed, or be dated before the latest event
 - A sale or withdrawal can't be dated before the holding's latest event, so its checks against units and cost are right for its date. Money paid in can't be deleted while a later sale or withdrawal relies on it.
 - An IPO application marked "Not yet blocked" (status `applied`) is no longer shown as blocked money.
 
+## 4g. Money you lent (December 2026)
+
+A loan you gave is an investment of type `loan_given` with its own receivable account (§4c), managed from Wealth › Lent by LendingService.
+
+| Event | Debit | Credit | Effect |
+| --- | --- | --- | --- |
+| Lend ₹1,00,000 from SBI | Loan receivable 1,00,000 | SBI 1,00,000 | Not an expense; net worth unchanged |
+| Lent before using the app | Loan receivable | Opening balances | No account moves |
+| Receive ₹40,000 principal | SBI 40,000 | Loan receivable 40,000 | Not income |
+| Receive ₹2,000 interest | SBI 2,000 | Investment income (its category) | Income, when received |
+
+- **Interest terms** (none, a fixed amount, simple or compound at a rate a month or a year) only drive the figures shown. The interest the terms give up to today is an **estimate** (`domain/lending/interest.ts`): simple interest accrues daily on the principal still owed; compound adds unpaid interest to the balance each month from the first lending date; a monthly rate is spread as rate × 12 ÷ 365 a day. Interest received pays the newest accrued interest first. The estimate is never posted: interest becomes income only when it is recorded as received.
+- **Fixed amount:** the interest is the agreed total minus the amount lent, whatever the dates.
+- **To come back** = principal still owed + interest due (earned − received, never below zero).
+- A repayment records interest and principal together, interest first. The principal can't exceed what is still owed; when the principal is all back, the loan closes. Lending more on a closed loan reopens it.
+- Each person's card also shows what they owe from shared expenses (their person receivable). That money is kept apart from loans and settled separately.
+
+## 4h. Spending only what is there (December 2026)
+
+Owner's decision: no account may spend more than it holds. AccountingService checks every posting, edit and delete with `BalanceGuard` (src/services/balance-guard.ts) inside the same database transaction, so a refused change saves nothing.
+
+- **Bank, cash, money lent, investments and other assets** never go below zero. **A credit card** never owes more than its credit limit.
+- The check covers the change's own date **and every later day**. Back-dated spending is refused if later spending already relies on the money.
+- **Deleting** or **reducing** income, a transfer in or a card payment is refused if later spending relies on it. The message says to delete or change the later spending first.
+- **Opening balances are facts** and are never refused (an account can start overdrawn, or a card above its limit).
+- An account that is already short (from data saved before this rule, or an overdrawn opening balance) can still receive money and reduce its spending. It refuses only changes that make the shortfall worse.
+- The refusal is a `BalanceError`, which names the account and the shortfall. Example: "Not enough money in Example SBI. Only ₹20,000 is available; this is ₹500 more."
+- **IPO blocked money** is not yet subtracted from what a bank account can spend.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.

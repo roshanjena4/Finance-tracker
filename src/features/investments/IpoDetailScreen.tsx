@@ -65,7 +65,11 @@ export function IpoDetailScreen() {
         showSnackbar({ text: IPO_LABEL[status] ?? 'Saved' });
       })
       .catch((e: unknown) => {
-        setError(e instanceof Error && e.name === 'IpoError' ? e.message : 'It could not be saved.');
+        setError(
+          e instanceof Error && (e.name === 'IpoError' || e.name === 'BalanceError')
+            ? e.message
+            : 'It could not be saved.',
+        );
       });
   };
 
@@ -251,7 +255,8 @@ function AllotSheet({ ipoId, onClose, onDone }: { ipoId: number; onClose: () => 
               .then(onDone)
               .catch((e: unknown) => {
                 setError(
-                  e instanceof Error && (e.name === 'IpoError' || e.name === 'InvestmentError')
+                  e instanceof Error &&
+                    (e.name === 'IpoError' || e.name === 'InvestmentError' || e.name === 'BalanceError')
                     ? e.message
                     : 'It could not be saved.',
                 );

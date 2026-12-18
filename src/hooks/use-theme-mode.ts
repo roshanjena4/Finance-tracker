@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { revealThemeChange, type RevealOrigin } from '@/components/ui/skiper/theme-transition';
+import { revealThemeChange } from '@/components/ui/skiper/theme-transition';
 import { applyThemeMode, resolveThemeMode, storeThemeMode, systemPrefersDark } from '@/services/theme-mode';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { themeModeChanged, type ThemeMode } from '@/store/preferences-slice';
@@ -22,7 +22,7 @@ export function useThemeMode() {
   const resolved: 'light' | 'dark' = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
 
   const setMode = useCallback(
-    (next: ThemeMode, origin?: RevealOrigin) => {
+    (next: ThemeMode) => {
       if (next === mode) return;
       storeThemeMode(next);
       const willChangeColours = resolveThemeMode(next) !== resolveThemeMode(mode);
@@ -32,7 +32,7 @@ export function useThemeMode() {
         });
         applyThemeMode(next);
       };
-      if (willChangeColours) revealThemeChange(apply, origin);
+      if (willChangeColours) revealThemeChange(apply, resolveThemeMode(next) === 'dark');
       else apply();
     },
     [dispatch, mode],

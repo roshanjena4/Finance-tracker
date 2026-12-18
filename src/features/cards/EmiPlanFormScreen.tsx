@@ -251,7 +251,9 @@ function EmiForm({
               })
               .catch((e: unknown) => {
                 setError(
-                  e instanceof Error && e.name === 'CardError' ? e.message : 'The plan could not be saved.',
+                  e instanceof Error && (e.name === 'CardError' || e.name === 'BalanceError')
+                    ? e.message
+                    : 'The plan could not be saved.',
                 );
                 setBusy(false);
               });

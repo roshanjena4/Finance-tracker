@@ -635,6 +635,56 @@ Money borrowed (MASTER_REQUIREMENTS §7 "Borrowing", §16 "Loans payable"), foun
 - CHECK: borrow and repay events have no category; interest has an expense category.
 - New index `idx_transactions_loan (loan_id, transaction_date)`.
 
+## Lending changes (migration 9, December 2026)
+
+Money lent to people, managed per person (owner's request, December 2026). A loan you gave is still an `investments` row of type `loan_given`, with its own receivable ledger account; these columns and tables add the borrower's details, the interest terms, witnesses and labelled documents.
+
+### people (new columns)
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| phone | TEXT NULL | 1–30 |
+| address | TEXT NULL | 1–300 |
+| relationship | TEXT NULL | 1–60 |
+| description | TEXT NULL | 1–300 |
+| notes | TEXT NULL | ≤ 2000 |
+
+### investments (new columns, used by `loan_given`)
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| interest_method | TEXT NULL | `none`, `fixed`, `simple` or `compound`. Existing loans were set to `simple` when they had a rate, otherwise `none`. NULL only on rows restored from an older backup: read as `simple` with a rate, `none` without |
+| interest_rate_period | TEXT NULL | `year` or `month`; `interest_rate_bps` is the rate for this period |
+| agreed_amount | INTEGER NULL | ≥ 0 paise; for `fixed`: the total to be paid back |
+
+### investment_attachments (new columns)
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| label | TEXT NULL | `collateral`, `security_deposit`, `agreement`, `id_proof` or `other` |
+| note | TEXT NULL | ≤ 200 |
+
+### person_attachments
+
+The borrower's ID proofs. `person_id` FK → people ON DELETE CASCADE; `attachment_id` UNIQUE FK → attachments ON DELETE RESTRICT; `note` ≤ 200; `created_at`. PK (person_id, attachment_id).
+
+### loan_witnesses
+
+| Column | Type | Constraints / notes |
+| --- | --- | --- |
+| id | INTEGER | PK |
+| investment_id | INTEGER | FK → investments ON DELETE CASCADE; indexed. Witnesses belong to one loan |
+| name | TEXT | 1–60 |
+| phone | TEXT NULL | 1–30 |
+| address | TEXT NULL | 1–300 |
+| created_at, updated_at | TEXT | UTC |
+
+### witness_attachments
+
+A witness's ID proofs. `witness_id` FK → loan_witnesses ON DELETE CASCADE; `attachment_id` UNIQUE FK → attachments ON DELETE RESTRICT; `created_at`. PK (witness_id, attachment_id).
+
+Backups carry every new table and column; files stay sealed with the attachment key like all other attachments.
+
 ## Planned tables
 
 The tables listed in MASTER_REQUIREMENTS §17 not shown above are **Planned**. They are designed and documented here in the phase that builds them, starting with the ledger in Phase 3.

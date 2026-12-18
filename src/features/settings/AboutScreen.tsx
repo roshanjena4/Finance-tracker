@@ -5,7 +5,11 @@ import { Card } from '@/components/common/Surface';
 const VERSION = import.meta.env.VITE_APP_VERSION ?? '0.1.0';
 
 const CREDITS: readonly { name: string; detail: string }[] = [
-  { name: 'Skiper UI', detail: 'Theme transition and toggle, adapted from free components (skiper-ui.com)' },
+  {
+    name: 'Skiper UI',
+    detail:
+      'Theme reveal and toggle, squircle corners and smooth caret input, adapted from free components (skiper-ui.com). The theme toggle is adapted from toggles.dev by Alfie Jones.',
+  },
   { name: 'Lucide', detail: 'Icons, ISC licence (lucide.dev)' },
   {
     name: 'Wix Madefor',

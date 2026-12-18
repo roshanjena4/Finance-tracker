@@ -14,6 +14,7 @@ import {
   type JournalEntry,
   type LedgerAccount,
 } from '@/infrastructure/database/repositories/ledger-repository';
+import { BalanceGuard, type GuardedChange } from './balance-guard';
 
 export class AccountingError extends Error {
   constructor(
@@ -92,7 +93,7 @@ export class AccountingService {
   /** Validates, inserts and posts an entry. Returns its id. */
   async post(draft: JournalDraft): Promise<number> {
     assertPostable(draft);
-    return this.db.transaction((tx) => this.postWithin(tx, draft, {}));
+    return this.db.transaction((tx) => this.postChecked(tx, draft));
   }
 
   /**
@@ -100,7 +101,7 @@ export class AccountingService {
    * original period reads as if the entry never happened. Returns the reversal's id.
    */
   async reverse(entryId: number, description?: string): Promise<number> {
-    return this.db.transaction((tx) => this.reverseWithin(tx, entryId, description));
+    return this.db.transaction((tx) => this.reverseChecked(tx, entryId, description));
   }
 
   /**
@@ -109,7 +110,36 @@ export class AccountingService {
    */
   async replace(entryId: number, corrected: JournalDraft): Promise<number> {
     assertPostable(corrected);
-    return this.db.transaction(async (tx) => {
+    return this.db.transaction((tx) => this.replaceIn(tx, entryId, corrected));
+  }
+
+  private async assertAccountsUsable(ledger: LedgerRepository, draft: JournalDraft): Promise<void> {
+    for (const id of new Set(draft.lines.map((l) => l.accountId))) {
+      const account = await ledger.getAccount(id);
+      if (!account) throw new AccountingError('A ledger account in this entry does not exist.', 'not-found');
+      if (!account.isActive) throw new AccountingError(`${account.name} is inactive.`, 'inactive-account');
+    }
+  }
+
+  /** Posts inside a transaction the caller already holds (for services that save more alongside). */
+  async postIn(tx: SqlExecutor, draft: JournalDraft): Promise<number> {
+    assertPostable(draft);
+    return this.postChecked(tx, draft);
+  }
+
+  /** Reverses inside a transaction the caller already holds. */
+  async reverseIn(tx: SqlExecutor, entryId: number, description?: string): Promise<number> {
+    return this.reverseChecked(tx, entryId, description);
+  }
+
+  /** Replaces inside a transaction the caller already holds. Returns the corrected entry's id. */
+  async replaceIn(tx: SqlExecutor, entryId: number, corrected: JournalDraft): Promise<number> {
+    assertPostable(corrected);
+    const original = await new LedgerRepository(tx).getEntry(entryId);
+    const accounts = [...corrected.lines, ...(original?.lines ?? [])].map((l) => l.accountId);
+    const from = original && original.date < corrected.date ? original.date : corrected.date;
+    const exempt = corrected.kind === 'opening_balance';
+    return this.checked(tx, exempt ? [] : accounts, from, 'post', async () => {
       await this.reverseWithin(tx, entryId, 'Replaced by a corrected entry');
       const newId = await this.postWithin(tx, corrected, { replacesEntryId: entryId });
       await new AuditLogRepository(tx).append(
@@ -124,39 +154,36 @@ export class AccountingService {
     });
   }
 
-  private async assertAccountsUsable(ledger: LedgerRepository, draft: JournalDraft): Promise<void> {
-    for (const id of new Set(draft.lines.map((l) => l.accountId))) {
-      const account = await ledger.getAccount(id);
-      if (!account) throw new AccountingError('A ledger account in this entry does not exist.', 'not-found');
-      if (!account.isActive) throw new AccountingError(`${account.name} is inactive.`, 'inactive-account');
-    }
+  /**
+   * Runs a ledger change and refuses it, before it commits, if it leaves an account without the
+   * money or credit it needs (see BalanceGuard). Opening balances are never refused.
+   */
+  private async checked<T>(
+    tx: SqlExecutor,
+    accountIds: readonly LedgerAccountId[],
+    from: LedgerDate,
+    change: GuardedChange,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    if (accountIds.length === 0) return run();
+    const guard = await BalanceGuard.start(tx, accountIds, from, change);
+    const result = await run();
+    await guard.finish();
+    return result;
   }
 
-  /** Posts inside a transaction the caller already holds (for services that save more alongside). */
-  async postIn(tx: SqlExecutor, draft: JournalDraft): Promise<number> {
-    assertPostable(draft);
-    return this.postWithin(tx, draft, {});
+  private async postChecked(tx: SqlExecutor, draft: JournalDraft): Promise<number> {
+    const accounts = draft.kind === 'opening_balance' ? [] : draft.lines.map((l) => l.accountId);
+    return this.checked(tx, accounts, draft.date, 'post', () => this.postWithin(tx, draft, {}));
   }
 
-  /** Reverses inside a transaction the caller already holds. */
-  async reverseIn(tx: SqlExecutor, entryId: number, description?: string): Promise<number> {
-    return this.reverseWithin(tx, entryId, description);
-  }
-
-  /** Replaces inside a transaction the caller already holds. Returns the corrected entry's id. */
-  async replaceIn(tx: SqlExecutor, entryId: number, corrected: JournalDraft): Promise<number> {
-    assertPostable(corrected);
-    await this.reverseWithin(tx, entryId, 'Replaced by a corrected entry');
-    const newId = await this.postWithin(tx, corrected, { replacesEntryId: entryId });
-    await new AuditLogRepository(tx).append(
-      'ledger.entry_replaced',
-      this.iso(),
-      { type: 'journal_entry', id: String(entryId) },
-      {
-        replacement: newId,
-      },
+  private async reverseChecked(tx: SqlExecutor, entryId: number, description?: string): Promise<number> {
+    const original = await new LedgerRepository(tx).getEntry(entryId);
+    const accounts =
+      !original || original.kind === 'opening_balance' ? [] : original.lines.map((l) => l.accountId);
+    return this.checked(tx, accounts, original?.date ?? '0000-01-01', 'delete', () =>
+      this.reverseWithin(tx, entryId, description),
     );
-    return newId;
   }
 
   private async postWithin(

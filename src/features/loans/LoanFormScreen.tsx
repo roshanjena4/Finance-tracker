@@ -83,7 +83,9 @@ export function LoanFormScreen() {
       void navigate(`/loans/${String(id)}`, { replace: true });
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'LoanError' ? e.message : 'The loan could not be saved. Try again.',
+        e instanceof Error && (e.name === 'LoanError' || e.name === 'BalanceError')
+          ? e.message
+          : 'The loan could not be saved. Try again.',
       );
       setBusy(false);
     }

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
@@ -157,6 +157,8 @@ function AccountForm({
         paymentSourceAccountId: null,
       };
 
+  const formId = useId();
+
   const { control, handleSubmit, formState, reset } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: defaults,
@@ -209,13 +211,15 @@ function AccountForm({
       leave();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'AccountError' ? e.message : 'It could not be saved. Try again.',
+        e instanceof Error && (e.name === 'AccountError' || e.name === 'BalanceError')
+          ? e.message
+          : 'It could not be saved. Try again.',
       );
     }
   });
 
   return (
-    <form noValidate onSubmit={(e) => void onSubmit(e)} className="grid gap-1 pt-2">
+    <form id={formId} noValidate onSubmit={(e) => void onSubmit(e)} className="grid gap-1 pt-2">
       {error ? (
         <Banner tone="error" live>
           {error}
@@ -421,7 +425,8 @@ function AccountForm({
         >
           Cancel
         </Button>
-        <Button type="submit" loading={formState.isSubmitting} loadingLabel="Saving">
+        {/* The action bar renders in <body>, outside this form: form={formId} keeps it the form's submit. */}
+        <Button type="submit" form={formId} loading={formState.isSubmitting} loadingLabel="Saving">
           {existing ? 'Save changes' : card ? 'Add card' : 'Add account'}
         </Button>
       </FormActionBar>

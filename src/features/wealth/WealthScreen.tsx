@@ -2,34 +2,26 @@ import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Tabs } from '@/components/common/Tabs';
 import { AddFab, type AddFabProps } from '@/components/layout/AddFab';
-import { useSwipeTabs } from '@/components/layout/screen-chrome';
+import { SwipePager } from '@/components/layout/SwipePager';
 import { WEALTH_TABS, isWealthTab, type WealthTab } from '@/constants/navigation';
 import { AccountsPanel } from '@/features/accounts/AccountsPanel';
 import { InvestmentAddSheet } from '@/features/investments/InvestmentAddSheet';
 import { InvestmentsPanel } from '@/features/investments/InvestmentsPanel';
 import { LoansList } from '@/features/loans/LoansList';
-import { cn } from '@/utils/cn';
-import { OwedPanel } from './OwedPanel';
+import { LentPanel } from '@/features/lending/LentPanel';
 
 /**
  * The Wealth tab (owner's decision, December 2026): what you have and what you owe, in one
- * place. Inner tabs Bank · Cash · Cards · Loans · Investments · Owed to you, in the address
+ * place. Inner tabs Bank · Cash · Cards · Loans · Investments · Lent, in the address
  * (?tab=), swipeable, with one Add button that adds what the open tab is about.
  */
 export function WealthScreen() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('tab');
-  const tab: WealthTab = isWealthTab(raw) ? raw : 'bank';
+  // "owed" was the tab's address before Lent replaced it (December 2026).
+  const tab: WealthTab = raw === 'owed' ? 'lent' : isWealthTab(raw) ? raw : 'bank';
   const index = WEALTH_TABS.findIndex((t) => t.value === tab);
   const [addingInvestment, setAddingInvestment] = useState(false);
-
-  // The panel slides in from the side of the tab you moved to.
-  const [lastIndex, setLastIndex] = useState(index);
-  const [direction, setDirection] = useState<'right' | 'left'>('right');
-  if (index !== lastIndex) {
-    setDirection(index > lastIndex ? 'right' : 'left');
-    setLastIndex(index);
-  }
 
   const select = useCallback(
     (next: WealthTab) => {
@@ -44,9 +36,8 @@ export function WealthScreen() {
     },
     [select],
   );
-  useSwipeTabs(index, WEALTH_TABS.length, go);
 
-  const add: AddFabProps | null =
+  const add: AddFabProps =
     tab === 'bank'
       ? { label: 'Add a bank account', to: '/accounts/new?kind=bank' }
       : tab === 'cash'
@@ -62,27 +53,36 @@ export function WealthScreen() {
                     setAddingInvestment(true);
                   },
                 }
-              : null; // Owed to you comes from shared expenses; nothing to add here directly.
+              : { label: 'Lend money', to: '/lent/new' };
 
   return (
     <div className="grid gap-4 pb-20">
       <Tabs label="Wealth section" options={WEALTH_TABS} value={tab} onChange={select} />
-      <div
-        key={tab}
-        className={cn(
-          direction === 'right'
-            ? 'motion-safe:animate-[enter-from-right_var(--dur-short)_var(--ease-out)_backwards]'
-            : 'motion-safe:animate-[enter-from-left_var(--dur-short)_var(--ease-out)_backwards]',
-        )}
-      >
-        {tab === 'bank' ? <AccountsPanel kind="bank" /> : null}
-        {tab === 'cash' ? <AccountsPanel kind="cash" /> : null}
-        {tab === 'cards' ? <AccountsPanel kind="credit_card" /> : null}
-        {tab === 'loans' ? <LoansList /> : null}
-        {tab === 'investments' ? <InvestmentsPanel /> : null}
-        {tab === 'owed' ? <OwedPanel /> : null}
-      </div>
-      {add ? <AddFab {...add} /> : null}
+      <SwipePager
+        label="Wealth section"
+        index={index}
+        count={WEALTH_TABS.length}
+        onIndexChange={go}
+        render={(i) => {
+          switch (WEALTH_TABS[i]?.value) {
+            case 'bank':
+              return <AccountsPanel kind="bank" />;
+            case 'cash':
+              return <AccountsPanel kind="cash" />;
+            case 'cards':
+              return <AccountsPanel kind="credit_card" />;
+            case 'loans':
+              return <LoansList />;
+            case 'investments':
+              return <InvestmentsPanel />;
+            case 'lent':
+              return <LentPanel />;
+            default:
+              return null;
+          }
+        }}
+      />
+      <AddFab {...add} />
       <InvestmentAddSheet
         open={addingInvestment}
         onClose={() => {

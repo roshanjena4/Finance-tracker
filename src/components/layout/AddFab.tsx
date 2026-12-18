@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 
 const fabClass =
@@ -13,24 +14,29 @@ const fabClass =
 export type AddFabProps =
   { label: string; to: string; onClick?: never } | { label: string; onClick: () => void; to?: never };
 
+/**
+ * Rendered straight into <body>: a fixed element inside a transformed or filtered ancestor (page
+ * slide-ins, squircle surfaces) is positioned against that ancestor instead of the screen, which made
+ * the button appear near the top while a page loaded and then jump down. In <body> it is in its final
+ * place from the first frame. --nav-offset (set on <html> by the shell) lifts it above the bottom bar.
+ */
 export function AddFab(props: AddFabProps) {
   const icon = <Plus className="size-7" aria-hidden="true" />;
-  if (props.to !== undefined) {
-    return (
+  const button =
+    props.to !== undefined ? (
       <Link to={props.to} aria-label={props.label} title={props.label} className={fabClass}>
         {icon}
       </Link>
+    ) : (
+      <button
+        type="button"
+        onClick={props.onClick}
+        aria-label={props.label}
+        title={props.label}
+        className={fabClass}
+      >
+        {icon}
+      </button>
     );
-  }
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      aria-label={props.label}
-      title={props.label}
-      className={fabClass}
-    >
-      {icon}
-    </button>
-  );
+  return createPortal(button, document.body);
 }

@@ -169,7 +169,7 @@ function BudgetForm({
       leave();
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'BudgetError'
+        e instanceof Error && (e.name === 'BudgetError' || e.name === 'BalanceError')
           ? e.message
           : 'The budget could not be saved. Try again.',
       );

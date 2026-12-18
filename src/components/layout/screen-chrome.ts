@@ -7,13 +7,6 @@ export interface HeaderMenuItem {
   destructive?: boolean;
 }
 
-/** A screen's inner tabs, so a sideways swipe can move between them. */
-export interface SwipeTabs {
-  index: number;
-  count: number;
-  go: (index: number) => void;
-}
-
 /** What a screen shows in the header in place of its route's default title. */
 export interface ScreenHeader {
   /** The real name of the thing on screen, for example the account's name. */
@@ -36,14 +29,11 @@ export interface ScreenChrome {
   dockActionBar: () => () => void;
   /** Sets the header for the current screen; returns the function that clears it. */
   setHeader: (header: ScreenHeader) => () => void;
-  /** Lets a swipe move between the screen's inner tabs; returns the function that removes it. */
-  registerSwipeTabs: (tabs: SwipeTabs) => () => void;
 }
 
 export const ScreenChromeContext = createContext<ScreenChrome>({
   dockActionBar: () => () => undefined,
   setHeader: () => () => undefined,
-  registerSwipeTabs: () => () => undefined,
 });
 
 /** Hides the bottom navigation while the calling component is mounted. */
@@ -60,13 +50,4 @@ export function useScreenHeader(header: ScreenHeader): void {
   const { setHeader } = useContext(ScreenChromeContext);
   const { title, menu, action } = header;
   useEffect(() => setHeader({ title, menu, action }), [setHeader, title, menu, action]);
-}
-
-/**
- * Makes a screen's inner tabs swipeable (WhatsApp style): a swipe moves to the next or previous
- * inner tab, and past the last one the shell moves on to the next bottom tab.
- */
-export function useSwipeTabs(index: number, count: number, go: (index: number) => void): void {
-  const { registerSwipeTabs } = useContext(ScreenChromeContext);
-  useEffect(() => registerSwipeTabs({ index, count, go }), [registerSwipeTabs, index, count, go]);
 }

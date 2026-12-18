@@ -191,7 +191,7 @@ function RuleForm({ reference, existing }: { reference: Reference; existing: Rec
       else void navigate(`/settings/recurring/${String(savedId)}`, { replace: true });
     } catch (e) {
       setError(
-        e instanceof Error && e.name === 'RecurringError'
+        e instanceof Error && (e.name === 'RecurringError' || e.name === 'BalanceError')
           ? e.message
           : 'The rule could not be saved. Try again.',
       );

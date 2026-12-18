@@ -1,8 +1,12 @@
 import { CreditCardService } from './credit-card-service';
-import { balanceOf, createFinance } from '@/test-utils/finance';
+import { balanceOf, createFinance, fund } from '@/test-utils/finance';
+
+/** Money put into SBI before the card bills, so they can be paid from it. */
+const FUNDS = 10_000_000;
 
 async function setup(openingOwed = 0) {
   const f = await createFinance();
+  await fund(f, f.ids.sbi, FUNDS);
   const card = await f.accounts.create({
     kind: 'credit_card',
     name: 'Example Card',
@@ -53,7 +57,7 @@ describe('credit cards', () => {
       unbilled: 200_000,
       latest: null,
     });
-    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000);
+    expect(await balanceOf(f, f.ids.sbi)).toBe(FUNDS + 5_000_000);
     expect((await f.balances.periodTotals('2026-10-01', '2026-10-31')).expenses).toBe(200_000);
     expect((await f.balances.netWorth()).liabilities).toBe(200_000);
   });
@@ -85,7 +89,7 @@ describe('credit cards', () => {
     s = await cards.summary(card, '2026-10-26');
     expect(s.latest?.remaining).toBe(0);
     expect(s.used).toBe(0);
-    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 - 200_000);
+    expect(await balanceOf(f, f.ids.sbi)).toBe(FUNDS + 5_000_000 - 200_000);
     expect((await f.balances.periodTotals('2026-10-01', '2026-10-31')).expenses).toBe(200_000);
   });
 

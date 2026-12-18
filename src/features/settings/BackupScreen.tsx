@@ -57,7 +57,7 @@ export function BackupScreen() {
       : undefined;
 
   const message = (e: unknown, fallback: string) =>
-    e instanceof Error && e.name === 'BackupError' ? e.message : fallback;
+    e instanceof Error && (e.name === 'BackupError' || e.name === 'BalanceError') ? e.message : fallback;
 
   const makeBackup = async () => {
     setError(null);

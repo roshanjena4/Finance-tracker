@@ -54,7 +54,9 @@ export function CategoriesScreen() {
       })
       .catch((e: unknown) => {
         setError(
-          e instanceof Error && e.name === 'CategoryError' ? e.message : 'That change could not be saved.',
+          e instanceof Error && (e.name === 'CategoryError' || e.name === 'BalanceError')
+            ? e.message
+            : 'That change could not be saved.',
         );
       });
   };
@@ -285,7 +287,9 @@ function CategoryEditor({
       })
       .catch((e: unknown) => {
         setError(
-          e instanceof Error && e.name === 'CategoryError' ? e.message : 'The category could not be saved.',
+          e instanceof Error && (e.name === 'CategoryError' || e.name === 'BalanceError')
+            ? e.message
+            : 'The category could not be saved.',
         );
         setBusy(false);
       });
@@ -405,7 +409,9 @@ function DeleteCategory({
       .then(onDone)
       .catch((e: unknown) => {
         setError(
-          e instanceof Error && e.name === 'CategoryError' ? e.message : 'The category could not be deleted.',
+          e instanceof Error && (e.name === 'CategoryError' || e.name === 'BalanceError')
+            ? e.message
+            : 'The category could not be deleted.',
         );
         setBusy(false);
         setConfirming(false);

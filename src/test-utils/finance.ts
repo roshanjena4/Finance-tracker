@@ -5,8 +5,11 @@ import { PaymentMethodService } from '@/services/payment-method-service';
 import { TransactionService } from '@/services/transaction-service';
 import { createUnlockedSecurity } from './security';
 
-/** Unlocked app with two bank accounts, cash, and the default categories and payment methods. */
-export async function createFinance() {
+/**
+ * Unlocked app with two bank accounts, cash, and the default categories and payment methods. The
+ * accounts open on 1 Dec 2026 unless another date is given.
+ */
+export async function createFinance(openingDate = '2026-12-01') {
   const { service, platform, recoveryKey } = await createUnlockedSecurity();
   const db = service.database;
   const accounts = new AccountService(db);
@@ -21,7 +24,7 @@ export async function createFinance() {
     bankName: 'SBI',
     accountType: 'savings',
     openingBalance: 5_000_000,
-    openingDate: '2026-12-01',
+    openingDate,
   });
   const icici = await accounts.create({
     kind: 'bank',
@@ -29,14 +32,14 @@ export async function createFinance() {
     bankName: 'ICICI',
     accountType: 'salary',
     openingBalance: 0,
-    openingDate: '2026-12-01',
+    openingDate,
   });
   const cash = await accounts.create({
     kind: 'cash',
     name: 'Cash',
     accountType: 'cash',
     openingBalance: 200_000,
-    openingDate: '2026-12-01',
+    openingDate,
   });
 
   const tree = await categories.tree();
@@ -84,4 +87,25 @@ export async function balanceOf(
   const account = await f.accounts.get(accountId);
   if (!account) throw new Error('missing account');
   return account.balance;
+}
+
+/**
+ * Puts money into an account as income on an early date, so tests can spend it: an account can't
+ * spend more than it holds.
+ */
+export async function fund(
+  f: Awaited<ReturnType<typeof createFinance>>,
+  accountId: number,
+  amount: number,
+  date = '2025-01-01',
+): Promise<void> {
+  await f.transactions.create({
+    type: 'income',
+    date,
+    amount,
+    accountId,
+    categoryId: f.ids.income,
+    paymentMethodId: accountId === f.ids.cash ? f.ids.cashMethod : f.ids.bankTransfer,
+    description: 'Test funds',
+  });
 }

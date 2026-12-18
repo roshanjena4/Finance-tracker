@@ -42,8 +42,10 @@ describe('transaction screens', () => {
     await userEvent.type(amount, '500');
     await choose(/^Category/, 'Food & Dining');
     await choose(/^Paid from/, 'Example SBI');
-    await choose(/^Payment method/, 'Google Pay');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // Payment method is a quick chip; GPay stands for Google Pay.
+    await userEvent.click(screen.getByRole('radio', { name: 'GPay' }));
+    expect(screen.getByRole('radio', { name: 'GPay' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Save expense' }));
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/');
@@ -60,7 +62,7 @@ describe('transaction screens', () => {
   it('shows what is missing instead of saving', async () => {
     const { f, service } = await setup();
     renderApp(service, '/transactions/new');
-    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save expense' }));
     expect(await screen.findByText('Enter an amount.')).toBeInTheDocument();
     expect(screen.getByText('Choose a category.')).toBeInTheDocument();
     expect(await f.transactions.list()).toHaveLength(0);
@@ -75,8 +77,73 @@ describe('transaction screens', () => {
     await userEvent.type(screen.getByLabelText(/^Their share/), '300');
     await choose(/^Category/, 'Food & Dining');
     await choose(/^Paid from/, 'Example SBI');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save expense' }));
     expect(await screen.findByText('Shares must add up to less than the total.')).toBeInTheDocument();
+  });
+
+  it('colours the type, names the save button after it, and offers the other methods under More', async () => {
+    const { f, service } = await setup();
+    renderApp(service, '/transactions/new');
+    const expense = await screen.findByRole('tab', { name: 'Expense' });
+    expect(expense).toHaveAttribute('aria-selected', 'true');
+    expect(expense.className).toContain('text-error');
+    expect(screen.queryByText(/Fields marked/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Income' }));
+    expect(screen.getByRole('tab', { name: 'Income' }).className).toContain('text-income');
+    expect(screen.getByRole('button', { name: 'Save income' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Amount/).closest('.border-b-2')?.className).toContain('border-income');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Expense' }));
+    await choose(/^Paid from/, 'Example SBI');
+    // Bank account: GPay, Paytm and Card (debit) fit; Cash does not.
+    expect(screen.getByRole('radio', { name: 'Card' })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Cash' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Payment method' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Bank transfer' }));
+    expect(screen.getByRole('radio', { name: 'Bank transfer' })).toHaveAttribute('aria-checked', 'true');
+
+    // The ⓘ explains UPI in place of the old paragraph.
+    await userEvent.click(screen.getByRole('button', { name: 'About payment methods' }));
+    expect(screen.getByRole('region', { name: 'About payment methods' })).toHaveTextContent(
+      'never hold a balance',
+    );
+    expect(f.ids.bankTransfer).toBeGreaterThan(0);
+  });
+
+  it('pre-fills the account used last for the type', async () => {
+    const { f, service } = await setup();
+    await f.transactions.create({
+      type: 'expense',
+      date: '2026-12-05',
+      amount: 10_000,
+      accountId: f.ids.cash,
+      categoryId: f.ids.food,
+      paymentMethodId: f.ids.cashMethod,
+    });
+    renderApp(service, '/transactions/new');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Paid from/ })).toHaveTextContent('Cash');
+    });
+  });
+
+  it('asks before leaving with unsaved changes; Cancel stays on the form', async () => {
+    const { service } = await setup();
+    const router = renderApp(service, '/transactions/new');
+    await userEvent.type(await screen.findByLabelText(/^Amount/), '250');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Discard changes?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(router.state.location.pathname).toBe('/transactions/new');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }),
+    );
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/');
+    });
   });
 
   it('lists transactions and deletes one after confirming', async () => {
@@ -95,7 +162,9 @@ describe('transaction screens', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/transactions/${String(id)}`);
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    // Delete sits in the header's ⋮ menu.
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete this transaction?' });
     expect(dialog).toHaveTextContent('Example SBI goes back up by ₹500.00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete transaction' }));

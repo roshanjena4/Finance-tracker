@@ -382,7 +382,7 @@ export function LoanDetailScreen() {
             })
             .catch((e: unknown) => {
               setError(
-                e instanceof Error && e.name === 'LoanError'
+                e instanceof Error && (e.name === 'LoanError' || e.name === 'BalanceError')
                   ? e.message
                   : 'It could not be deleted. Try again.',
               );

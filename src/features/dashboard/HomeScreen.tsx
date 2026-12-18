@@ -6,7 +6,6 @@ import {
   EyeOff,
   Landmark,
   Minus,
-  Repeat,
   Scale,
   TrendingDown,
   TrendingUp,
@@ -15,9 +14,8 @@ import {
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useLoad } from '@/app/data/use-load';
-import { AmountText, type AmountKind } from '@/components/common/AmountText';
+import type { AmountKind } from '@/components/common/AmountText';
 import { AnimatedAmount } from '@/components/common/AnimatedAmount';
-import { Badge } from '@/components/common/Badge';
 import { ErrorState } from '@/components/common/ErrorState';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { SkeletonRows } from '@/components/common/SkeletonRows';
@@ -29,9 +27,9 @@ import { wealthPath } from '@/constants/navigation';
 import { monthName, monthOf, monthRange } from '@/domain/budgets/budget';
 import { useHiddenAmounts } from '@/hooks/use-hidden-amounts';
 import type { Dashboard } from '@/services/report-service';
-import type { PendingView } from '@/services/recurring-service';
 import { cn } from '@/utils/cn';
-import { formatDate, todayLocal } from '@/utils/dates';
+import { ComingUp } from './ComingUp';
+import { todayLocal } from '@/utils/dates';
 
 /** The chart library loads after the figures, so the dashboard's numbers appear first. */
 const IncomeExpenseChart = lazy(async () => ({
@@ -44,8 +42,6 @@ const cardLink =
 const riseIn = 'motion-safe:animate-[rise-in_var(--dur-long)_var(--ease-out)_backwards]';
 const headerLink =
   'rounded-pill px-3 py-2 text-sm font-semibold text-accent-text hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-focus';
-const actionPill =
-  'inline-flex min-h-[var(--control-h-compact)] items-center rounded-pill bg-accent-tint px-4 text-sm font-semibold text-accent-text hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** Shown in place of an amount while the net worth card is hidden. */
 function Masked({ size = 'row' }: { size?: 'row' | 'hero' }) {
@@ -185,72 +181,6 @@ function NetWorthCard({ d }: { d: Dashboard }) {
   );
 }
 
-/** 2. Coming up, with the action for each: review an entry, pay a bill, see a schedule. */
-function ComingUp({ d, pending }: { d: Dashboard; pending: PendingView[] }) {
-  const futureRecurring = d.recurring.slice(0, 3);
-  if (pending.length === 0 && d.bills.length === 0 && futureRecurring.length === 0) return null;
-  const row = 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3';
-  return (
-    <section aria-labelledby="home-upcoming" className={cn(riseIn, 'grid gap-2')}>
-      <SectionHeader title="Coming up" id="home-upcoming" />
-      <ul className={cn(cardClass, 'divide-y divide-rule px-4')}>
-        {pending.map((p) => (
-          <li key={`pending-${String(p.id)}`} className={row}>
-            <IconChip icon={Repeat} tone="--color-owed-text" />
-            <span className="min-w-0">
-              <span className="block font-medium break-words">{p.rule.name}</span>
-              <span className="block text-sm text-muted">{formatDate(p.dueDate)}, waits for your review</span>
-            </span>
-            <span className="grid justify-items-end gap-1">
-              <AmountText value={p.rule.amount} />
-              <Link to={`/transactions/new?pending=${String(p.id)}`} className={actionPill}>
-                Review
-              </Link>
-            </span>
-          </li>
-        ))}
-        {d.bills.map((b) => (
-          <li key={`bill-${String(b.cardId)}`} className={row}>
-            <IconChip icon={CreditCard} tone={b.overdue ? '--color-error' : '--color-owed-text'} />
-            <span className="min-w-0">
-              <span className="block font-medium break-words">{b.name} bill</span>
-              <span className="block text-sm text-muted">
-                {b.overdue ? <Badge tone="error">Overdue</Badge> : `Due ${formatDate(b.dueDate)}`}
-              </span>
-            </span>
-            <span className="grid justify-items-end gap-1">
-              <AmountText value={b.remaining} kind="owed" />
-              <Link to={`/cards/${String(b.cardId)}`} className={actionPill}>
-                Pay
-              </Link>
-            </span>
-          </li>
-        ))}
-        {futureRecurring.map((r) => (
-          <li key={`rec-${String(r.ruleId)}-${r.date}`} className={row}>
-            <IconChip icon={Repeat} tone="--color-ink-2" />
-            <span className="min-w-0">
-              <span className="block font-medium break-words">{r.name}</span>
-              <span className="block text-sm text-muted">
-                {formatDate(r.date)}, will wait for your review
-              </span>
-            </span>
-            <span className="grid justify-items-end gap-1">
-              <AmountText
-                value={r.amount}
-                kind={r.type === 'income' ? 'income' : r.type === 'expense' ? 'expense' : 'transfer'}
-              />
-              <Link to={`/settings/recurring/${String(r.ruleId)}`} className={actionPill}>
-                View
-              </Link>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function DashboardSkeleton() {
   return (
     <div className="grid gap-6" aria-busy="true">
@@ -285,6 +215,7 @@ export function HomeScreen() {
       dashboard: await s.reports.dashboard(today),
       trend: await s.reports.trend(month, 6),
       pending: await s.recurring.pendingList(),
+      reminders: await s.reminders.list(),
     }),
     [today, month],
   );
@@ -309,7 +240,7 @@ export function HomeScreen() {
             return (
               <>
                 <NetWorthCard d={d} />
-                <ComingUp d={d} pending={data.data.pending} />
+                <ComingUp d={d} pending={data.data.pending} reminders={data.data.reminders} />
 
                 <section aria-labelledby="home-month" className={cn(riseIn, 'grid gap-3')}>
                   <SectionHeader
