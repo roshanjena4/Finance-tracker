@@ -8,7 +8,7 @@ const CREDITS: readonly { name: string; detail: string }[] = [
   {
     name: 'Skiper UI',
     detail:
-      'Theme reveal and toggle and smooth caret input, adapted from free components (skiper-ui.com). The theme toggle is adapted from toggles.dev by Alfie Jones.',
+      'Theme reveal and toggle, squircle corners and smooth caret input, adapted from free components (skiper-ui.com). The theme toggle is adapted from toggles.dev by Alfie Jones.',
   },
   { name: 'Lucide', detail: 'Icons, ISC licence (lucide.dev)' },
   {

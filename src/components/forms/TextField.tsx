@@ -49,7 +49,7 @@ export function TextField({
       </label>
       <div
         className={cn(
-          'squircle flex min-h-[var(--control-h)] min-w-0 items-center gap-2 rounded-inner bg-paper-2 px-4',
+          'flex min-h-[var(--control-h)] min-w-0 items-center gap-2 rounded-inner bg-paper-2 px-4',
           'shadow-[inset_0_0_0_1px_var(--color-field-edge)] transition-shadow duration-[var(--dur-micro)]',
           'focus-within:shadow-[inset_0_0_0_2px_var(--color-focus)]',
           error &&

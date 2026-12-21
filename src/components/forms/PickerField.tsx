@@ -67,7 +67,7 @@ export function PickerField<T extends string | number>({
           setOpen(true);
         }}
         className={cn(
-          'squircle flex min-h-[var(--control-h)] w-full items-center justify-between gap-2 rounded-inner bg-paper-2 px-4 text-left',
+          'flex min-h-[var(--control-h)] w-full items-center justify-between gap-2 rounded-inner bg-paper-2 px-4 text-left',
           'shadow-[inset_0_0_0_1px_var(--color-field-edge)] focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)] focus-visible:outline-none',
           error && 'shadow-[inset_0_0_0_2px_var(--color-error)]',
         )}

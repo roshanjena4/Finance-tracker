@@ -6,6 +6,7 @@ import { FinanceProvider } from './data/FinanceProvider';
 import { SecurityGate } from '@/features/security/SecurityGate';
 import type { SecurityService, SecurityStatus } from '@/services/security-service';
 import type { AppStore } from '@/store/store';
+import { SquircleFilter } from '@/components/ui/skiper/SquircleFilter';
 import { AppProviders } from './providers/AppProviders';
 import { NotificationTaps } from './NotificationTaps';
 import { createAppRouter } from './router';
@@ -30,6 +31,7 @@ export function App({
   );
   return (
     <AppProviders store={store}>
+      <SquircleFilter />
       <SecurityProvider service={security} initialStatus={initialStatus}>
         {security.isDevelopmentPlatform ? <DevelopmentBanner /> : null}
         <SecurityGate>
