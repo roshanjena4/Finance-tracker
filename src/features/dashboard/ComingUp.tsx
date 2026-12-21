@@ -15,6 +15,7 @@ import type { ReminderRecord } from '@/services/reminder-service';
 import type { Dashboard } from '@/services/report-service';
 import { cn } from '@/utils/cn';
 import { formatDate, todayLocal } from '@/utils/dates';
+import { ConfirmPendingDialog } from '@/features/recurring/ConfirmPendingDialog';
 
 const primaryPill =
   'inline-flex min-h-[var(--control-h-compact)] items-center rounded-pill bg-accent-tint px-3 text-sm font-semibold text-accent-text hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-55';
@@ -161,12 +162,7 @@ export function ComingUp({
     if (!asking) return;
     switch (asking.kind) {
       case 'confirm':
-        run(
-          () => services.recurring.confirm(asking.pending.id),
-          `${asking.pending.rule.name} recorded`,
-          'It could not be recorded. Use Edit to check it.',
-        );
-        return;
+        return; // ConfirmPendingDialog records it, with the amount editable.
       case 'skip':
         run(
           () => services.recurring.skip(asking.pending.id),
@@ -324,8 +320,14 @@ export function ComingUp({
           />
         ))}
       </ul>
+      <ConfirmPendingDialog
+        pending={asking?.kind === 'confirm' ? asking.pending : null}
+        onClose={() => {
+          setAsking(null);
+        }}
+      />
       <ConfirmDialog
-        open={asking !== null}
+        open={asking !== null && asking.kind !== 'confirm'}
         busy={busy}
         destructive={asking?.kind === 'skip'}
         title={asking ? describe(asking).title : ''}

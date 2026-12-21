@@ -53,7 +53,11 @@ export function TransactionDetailScreen() {
   const navigate = useNavigate();
   const showSnackbar = useSnackbar();
   const detail = useLoad(
-    async (s) => ({ detail: await s.transactions.get(transactionId), owed: await s.people.owed() }),
+    async (s) => ({
+      detail: await s.transactions.get(transactionId),
+      owed: await s.people.owed(),
+      emiPlanId: await s.emi.planOfTransaction(transactionId),
+    }),
     [transactionId],
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -346,6 +350,18 @@ export function TransactionDetailScreen() {
         ) : null}
       </Card>
 
+      {!deleted && detail.data.emiPlanId !== null ? (
+        <Link
+          to={`/emi/${String(detail.data.emiPlanId)}`}
+          className={cn(
+            cardClass,
+            'flex min-h-[var(--row-1)] items-center justify-between gap-3 px-4 font-medium hover:bg-paper-3',
+          )}
+        >
+          Recorded by an EMI plan: open it to change or undo this
+          <ChevronRight className="size-5 text-muted" aria-hidden="true" />
+        </Link>
+      ) : null}
       {!deleted && t.type === 'investment' && t.investmentId !== null ? (
         <Link
           to={

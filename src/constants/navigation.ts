@@ -24,6 +24,7 @@ export const WEALTH_TABS = [
   { value: 'cash', label: 'Cash' },
   { value: 'cards', label: 'Cards' },
   { value: 'loans', label: 'Loans' },
+  { value: 'emi', label: 'EMI' },
   { value: 'investments', label: 'Investments' },
   { value: 'lent', label: 'Lent' },
 ] as const;
@@ -52,7 +53,7 @@ export function isRouteMeta(value: unknown): value is RouteMeta {
 }
 
 /** Sections that live under the Wealth tab. */
-const WEALTH_SEGMENTS = new Set(['wealth', 'accounts', 'cards', 'loans', 'investments']);
+const WEALTH_SEGMENTS = new Set(['wealth', 'accounts', 'cards', 'loans', 'investments', 'lent', 'emi']);
 
 /** The tab a path belongs to: its first segment ("/accounts/12" belongs to Wealth). */
 export function tabForPath(pathname: string): string | undefined {

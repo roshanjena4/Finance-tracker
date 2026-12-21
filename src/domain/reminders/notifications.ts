@@ -15,6 +15,8 @@ export interface NotificationPreferences {
   recurring: boolean;
   budgets: boolean;
   reminders: boolean;
+  /** EMI plans; each plan also has its own reminder settings. */
+  emi: boolean;
 }
 
 export const DEFAULT_PREFERENCES: NotificationPreferences = {
@@ -24,6 +26,7 @@ export const DEFAULT_PREFERENCES: NotificationPreferences = {
   recurring: true,
   budgets: true,
   reminders: true,
+  emi: true,
 };
 
 export function isDaysBefore(value: number): boolean {
@@ -48,6 +51,7 @@ export function parsePreferences(stored: string | null): NotificationPreferences
       recurring: flag('recurring'),
       budgets: flag('budgets'),
       reminders: flag('reminders'),
+      emi: flag('emi'),
     };
   } catch {
     return DEFAULT_PREFERENCES;
@@ -78,6 +82,8 @@ export function nextReminderDate(reminder: ReminderOccurrenceInput): LedgerDate 
  */
 export interface PlannedNotification {
   date: LedgerDate;
+  /** "HH:MM" local time; 9:00 when not given. */
+  time?: string;
   title: string;
   body: string;
   to: string;

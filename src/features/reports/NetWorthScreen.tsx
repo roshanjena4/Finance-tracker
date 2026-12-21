@@ -129,7 +129,7 @@ export function NetWorthScreen() {
                 <Accordion
                   icon={<Rows3 />}
                   title="View breakdown"
-                  summary={`${String(breakdown.length + 1 + (sheet.loansOwed !== 0 ? 1 : 0))} items`}
+                  summary={`${String(breakdown.length + 1 + (sheet.loansOwed !== 0 ? 1 : 0) + (sheet.emiOwed !== 0 ? 1 : 0))} items`}
                 >
                   <div>
                     {breakdown.map(([label, value]) => (
@@ -143,6 +143,11 @@ export function NetWorthScreen() {
                     {sheet.loansOwed !== 0 ? (
                       <Row label="Loans you owe">
                         <AmountText value={sheet.loansOwed} kind="owed" />
+                      </Row>
+                    ) : null}
+                    {sheet.emiOwed !== 0 ? (
+                      <Row label="EMI still to pay">
+                        <AmountText value={sheet.emiOwed} kind="owed" />
                       </Row>
                     ) : null}
                   </div>

@@ -345,6 +345,17 @@ export class RecurringService {
     });
   }
 
+  /**
+   * Confirms a waiting entry with a different amount, when less or more came in or went out than
+   * the rule says (owner's request, December 2026). The rule itself keeps its amount.
+   */
+  async confirmAmount(pendingId: number, amount: number): Promise<number> {
+    if (!Number.isSafeInteger(amount) || amount <= 0)
+      throw new RecurringError('Enter an amount more than zero.', 'invalid');
+    const { input } = await this.draft(pendingId);
+    return this.confirm(pendingId, { ...input, amount });
+  }
+
   async skip(pendingId: number): Promise<void> {
     await this.db.transaction(async (tx) => {
       if (!(await new RecurringRepository(tx).resolve(pendingId, 'skipped', null, this.iso())))

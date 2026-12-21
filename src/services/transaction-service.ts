@@ -30,6 +30,7 @@ import {
   AttachmentRepository,
   type AttachmentRecord,
 } from '@/infrastructure/database/repositories/attachment-repository';
+import { EmiRepository } from '@/infrastructure/database/repositories/emi-repository';
 import { CategoryRepository } from '@/infrastructure/database/repositories/category-repository';
 import { LedgerRepository } from '@/infrastructure/database/repositories/ledger-repository';
 import { PaymentMethodRepository } from '@/infrastructure/database/repositories/payment-method-repository';
@@ -61,7 +62,8 @@ export type TransactionErrorReason =
   | 'refund-target'
   | 'has-refunds'
   | 'type-change'
-  | 'has-emi';
+  | 'has-emi'
+  | 'emi-plan';
 
 export class TransactionError extends Error {
   constructor(
@@ -383,6 +385,19 @@ export class TransactionService {
           );
         }
       }
+      if ((await new EmiRepository(tx).planOfTransaction(id)) !== null) {
+        // Recorded by an EMI plan: its amount, date and account are part of the plan's history.
+        const moved =
+          input.type !== current.type ||
+          input.amount !== current.amount ||
+          input.date !== current.date ||
+          input.accountId !== current.accountId;
+        if (moved)
+          throw new TransactionError(
+            'This was recorded by an EMI plan. Change its amount, date or account from the plan.',
+            'emi-plan',
+          );
+      }
       if (await repo.hasEmiPlan(id)) {
         // The EMI schedule is built on this purchase's amount, date and card.
         const changed =
@@ -424,9 +439,27 @@ export class TransactionService {
           'has-emi',
         );
       }
+      if ((await new EmiRepository(tx).planOfTransaction(id)) !== null) {
+        throw new TransactionError(
+          'This was recorded by an EMI plan. Undo it from the plan instead.',
+          'emi-plan',
+        );
+      }
       await this.accounting.reverseIn(tx, current.journalEntryId, 'Transaction deleted');
       await repo.markDeleted(id, this.iso());
     });
+  }
+
+  /**
+   * Deletes a transaction an EMI plan recorded, inside the plan's own database transaction (undoing
+   * a payment, or removing a plan with nothing paid). Reversed on its date; history is kept.
+   */
+  async deleteForEmiIn(tx: SqlExecutor, id: number): Promise<void> {
+    const repo = new TransactionRepository(tx);
+    const current = await repo.get(id);
+    if (!current || current.status === 'deleted') return;
+    await this.accounting.reverseIn(tx, current.journalEntryId, 'EMI payment undone');
+    await repo.markDeleted(id, this.iso());
   }
 
   async list(filter: TransactionFilter = {}, page = 0): Promise<TransactionRecord[]> {

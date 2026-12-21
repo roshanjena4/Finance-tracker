@@ -218,6 +218,26 @@ Owner's decision: no account may spend more than it holds. AccountingService che
 - The refusal is a `BalanceError`, which names the account and the shortfall. Example: "Not enough money in Example SBI. Only ₹20,000 is available; this is ₹500 more."
 - **IPO blocked money** is not yet subtracted from what a bank account can spend.
 
+## 4i. EMI plans (December 2026)
+
+Owner's decisions: spending is counted **as it is paid**, and **card EMI stays with the card** (§4b).
+
+| Event | Ledger | Plan |
+| --- | --- | --- |
+| Create a ₹60,000 purchase, ₹10,000 down, 10 × ₹5,000 | Down payment: Dr Expense (the plan's category) 10,000, Cr source 10,000 | Still to pay +₹50,000 |
+| Confirm an instalment | Dr Expense 5,000, Cr the plan's source (bank, cash, or card) | Still to pay −5,000; instalment paid |
+| Extra payment towards the principal | Dr Expense, Cr source | Unpaid future instalments replaced by the lender's revised schedule; still to pay = the new schedule's total |
+| Bounce or late charges, foreclosure charges | Dr Expense (charges category), Cr source, each separately | The instalment stays unpaid on its date |
+| Close early | Settlement: Dr Expense, Cr source; charges separately | Unpaid instalments closed; still to pay 0 |
+
+- **Nothing is recorded because a date passed.** An instalment is recorded only when the person confirms it, in full, from the plan's fixed source, as one expense in one database transaction. A second confirmation is refused, and a failure (including not enough money, §4h) marks nothing paid. There are no partial instalments.
+- **Never double counted:** the full price is never an expense. Only the down payment and the money actually paid count. A plan paid from a card adds each confirmed instalment to the card; paying the card bill later is a card payment, not another expense.
+- **Net worth** subtracts "EMI still to pay" (the unpaid instalments) as its own liability line. Net worth therefore falls by the whole cost on the purchase day, each payment leaves it unchanged, and an early settlement below the remaining instalments raises it by the difference. Past dates use the plan's activity (`outstanding_delta_paise`).
+- **The lender's terms are kept as entered.** The form shows the financed amount, total EMI, total cost and the difference, and warns when they don't add up, but never changes the EMI or tenure. The app never works out a revised schedule or a settlement. The person enters the ones the lender gives.
+- **Dates:** monthly on the pay day, or the month's last day when it is shorter. A rescheduled instalment keeps its original date; nothing else moves, and a bounced or overdue instalment is never moved to next month.
+- **Undo:** a payment recorded by mistake can be undone from the plan. Its expense is reversed on its date and the activity keeps a record. A plan can be deleted only while nothing has been paid on it, together with its down payment; otherwise it is closed early.
+- **Card EMI** (a card purchase converted to EMI) is created from the card and billed on its statements as in §4b. The EMI tab lists it, and its principal is already in the card's balance.
+
 ## 5. Derived figures
 
 All figures come from `AccountBalanceService`, which reads the ledger. No figure is stored separately or calculated in a component.

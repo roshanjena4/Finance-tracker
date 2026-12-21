@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import { RouterProvider } from 'react-router';
 import { DevelopmentBanner } from '@/components/common/DevelopmentBanner';
-import { SquircleFilter } from '@/components/ui/skiper/SquircleFilter';
 import { SnackbarProvider } from '@/components/common/SnackbarProvider';
 import { FinanceProvider } from './data/FinanceProvider';
 import { SecurityGate } from '@/features/security/SecurityGate';
@@ -31,7 +30,6 @@ export function App({
   );
   return (
     <AppProviders store={store}>
-      <SquircleFilter />
       <SecurityProvider service={security} initialStatus={initialStatus}>
         {security.isDevelopmentPlatform ? <DevelopmentBanner /> : null}
         <SecurityGate>

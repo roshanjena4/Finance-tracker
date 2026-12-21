@@ -1,5 +1,6 @@
 import type { LedgerDate } from '@/domain/accounting/types';
 import type { SqlDriver } from '@/infrastructure/database/driver';
+import { EmiRepository } from '@/infrastructure/database/repositories/emi-repository';
 import type { FileStore } from '@/infrastructure/storage/file-store';
 import { AccountBalanceService } from './account-balance-service';
 import { InvestmentService } from './investment-service';
@@ -27,6 +28,8 @@ export class NetWorthService {
         ? (await investments.portfolio()).unrealized
         : (await investments.holdingsAsOf(asOf)).reduce((sum, h) => sum + h.unrealized, 0);
     const assets = ledger.assets + unrealized;
-    return { assets, liabilities: ledger.liabilities, netWorth: assets - ledger.liabilities, unrealized };
+    // EMI still to pay is a liability tracked by the plans, not the ledger (§4i).
+    const liabilities = ledger.liabilities + (await new EmiRepository(this.db).outstandingAsOf(asOf));
+    return { assets, liabilities, netWorth: assets - liabilities, unrealized };
   }
 }

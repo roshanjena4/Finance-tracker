@@ -1,4 +1,5 @@
 import { BudgetService } from './budget-service';
+import { EmiService } from './emi-service';
 import { NotificationService } from './notification-service';
 import { RecurringService } from './recurring-service';
 import { ReminderService } from './reminder-service';
@@ -209,5 +210,70 @@ describe('NotificationService.inbox', () => {
     ]);
     // Not yet within its seven-day notice: not listed.
     expect(inbox.some((i) => i.title === 'Renew insurance')).toBe(false);
+  });
+});
+
+describe('EMI notifications', () => {
+  async function emiSetup() {
+    const s = await setup();
+    const emi = new EmiService(
+      s.f.db,
+      s.f.platform.files,
+      () => Date.now(),
+      () => TODAY,
+    );
+    const tree = await s.f.categories.tree('expense');
+    const id = await emi.create({
+      name: 'Example phone',
+      emiType: 'merchant',
+      purchaseDate: '2026-12-01',
+      price: 3_000_000,
+      downPayment: 0,
+      categoryId: tree[0]?.id ?? 0,
+      sourceAccountId: s.f.ids.icici, // ₹0 recorded
+      paymentMethodId: s.f.ids.bankTransfer,
+      emi: 500_000,
+      tenure: 6,
+      firstDueDate: '2026-12-20',
+      payDay: 20,
+      reminders: { days: '3', time: '07:45', overdueDaily: true },
+    });
+    return { ...s, emi, id };
+  }
+
+  it('schedules EMI reminders at the plan’s time, with a low-balance warning, and stops for paid ones', async () => {
+    const { reminders, notifications, port, emi, id } = await emiSetup();
+    await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true });
+    await notifications.sync(TODAY);
+    const ours = port.scheduled.filter((n) => n.to === `/emi/${String(id)}`);
+    expect(ours.find((n) => n.date === '2026-12-17')).toMatchObject({
+      time: '07:45',
+      title: 'Example phone EMI due in 3 days',
+    });
+    expect(ours.some((n) => n.title === 'Not enough recorded in Example ICICI for Example phone EMI')).toBe(
+      true,
+    );
+    expect(await notifications.inbox('2026-12-18')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'emi', title: 'Example phone EMI due 20 Dec 2026' }),
+      ]),
+    );
+
+    await emi.setReminders(id, { paused: true });
+    await notifications.sync(TODAY);
+    expect(port.scheduled.filter((n) => n.to === `/emi/${String(id)}`)).toHaveLength(0);
+  });
+
+  it('can be turned off for all EMI plans, and tells at once about a bounce', async () => {
+    const { reminders, notifications, port, emi, id } = await emiSetup();
+    await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true, emi: false });
+    await notifications.sync(TODAY);
+    expect(port.scheduled.filter((n) => n.to.startsWith('/emi/'))).toHaveLength(0);
+    await reminders.setPreferences({ ...DEFAULT_PREFERENCES, enabled: true });
+    const [first] = (await emi.plan(id)).schedule;
+    if (!first) throw new Error('missing');
+    await emi.bounce(id, first.id, { date: '2026-12-20', kind: 'bounced' });
+    await notifications.emiBounced(id, first.id);
+    expect(port.shown.at(-1)?.title).toBe('Example phone EMI bounced');
   });
 });

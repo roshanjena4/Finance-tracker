@@ -9,6 +9,7 @@ import { InvestmentAddSheet } from '@/features/investments/InvestmentAddSheet';
 import { InvestmentsPanel } from '@/features/investments/InvestmentsPanel';
 import { LoansList } from '@/features/loans/LoansList';
 import { LentPanel } from '@/features/lending/LentPanel';
+import { EmiPanel } from '@/features/emi/EmiPanel';
 
 /**
  * The Wealth tab (owner's decision, December 2026): what you have and what you owe, in one
@@ -46,14 +47,16 @@ export function WealthScreen() {
           ? { label: 'Add a credit card', to: '/accounts/new?kind=credit_card' }
           : tab === 'loans'
             ? { label: 'Add a loan', to: '/loans/new' }
-            : tab === 'investments'
-              ? {
-                  label: 'Add an investment or IPO',
-                  onClick: () => {
-                    setAddingInvestment(true);
-                  },
-                }
-              : { label: 'Lend money', to: '/lent/new' };
+            : tab === 'emi'
+              ? { label: 'Add an EMI', to: '/emi/new' }
+              : tab === 'investments'
+                ? {
+                    label: 'Add an investment or IPO',
+                    onClick: () => {
+                      setAddingInvestment(true);
+                    },
+                  }
+                : { label: 'Lend money', to: '/lent/new' };
 
   return (
     <div className="grid gap-4 pb-20">
@@ -77,6 +80,8 @@ export function WealthScreen() {
               return <InvestmentsPanel />;
             case 'lent':
               return <LentPanel />;
+            case 'emi':
+              return <EmiPanel />;
             default:
               return null;
           }

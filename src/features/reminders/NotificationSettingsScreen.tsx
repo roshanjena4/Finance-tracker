@@ -60,7 +60,7 @@ export function NotificationSettingsScreen() {
     }
     await save({ ...preferences, enabled: true });
   };
-  const flag = (key: 'cardDue' | 'recurring' | 'budgets' | 'reminders') => (on: boolean) => {
+  const flag = (key: 'cardDue' | 'recurring' | 'budgets' | 'reminders' | 'emi') => (on: boolean) => {
     void save({ ...preferences, [key]: on });
   };
   const blocked = preferences.enabled && permission === 'denied';
@@ -112,6 +112,7 @@ export function NotificationSettingsScreen() {
             onChange={flag('budgets')}
           />
           <Switch label="Your reminders" checked={preferences.reminders} onChange={flag('reminders')} />
+          <Switch label="EMI payments" checked={preferences.emi} onChange={flag('emi')} />
         </Card>
       ) : null}
     </div>

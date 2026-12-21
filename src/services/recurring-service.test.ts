@@ -93,6 +93,23 @@ describe('RecurringService', () => {
     expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 + 5_000_000 - 1_450_000);
   });
 
+  it('confirms with a different amount when only part came in, keeping the rule as it is', async () => {
+    const { f, recurring, rent } = await setup();
+    const id = await recurring.create(
+      rent({ type: 'income', categoryId: f.ids.income, startDate: '2026-12-05', name: 'Room rent received' }),
+    );
+    await recurring.generate('2026-12-14');
+    const [pending] = await recurring.pendingList();
+    if (!pending) throw new Error('missing');
+    await expect(recurring.confirmAmount(pending.id, 0)).rejects.toMatchObject({ reason: 'invalid' });
+    await recurring.confirmAmount(pending.id, 1_000_000);
+    expect(await balanceOf(f, f.ids.sbi)).toBe(5_000_000 + 1_000_000);
+    expect((await recurring.get(id))?.rule.amount).toBe(1_500_000);
+    await expect(recurring.confirmAmount(pending.id, 1_000_000)).rejects.toMatchObject({
+      reason: 'not-pending',
+    });
+  });
+
   it('a failed confirmation leaves the entry waiting and records nothing', async () => {
     const { f, recurring, rent } = await setup();
     await recurring.create(rent({ startDate: '2026-12-05' }));

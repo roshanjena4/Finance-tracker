@@ -685,6 +685,55 @@ A witness's ID proofs. `witness_id` FK → loan_witnesses ON DELETE CASCADE; `at
 
 Backups carry every new table and column; files stay sealed with the attachment key like all other attachments.
 
+## EMI plans (migration 10, December 2026)
+
+EMI plans for purchases financed by a bank loan or a merchant (including no-cost EMI). Card EMI keeps its own tables from migration 4 (`emi_plans`, `emi_installments`), so these tables use the `loan_emi_` prefix. Everything is additive: nothing existing changes meaning.
+
+Spending is recorded as it is paid (ACCOUNTING_CONVENTIONS §4i): the down payment, each confirmed instalment, extra payments, charges and an early settlement are ordinary expense `transactions`. What is still to pay is not in the ledger; it is the sum of `loan_emi_events.outstanding_delta_paise`, which also gives it at any past date.
+
+### loan_emi_plans
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | INTEGER PK | |
+| name | TEXT | 1–80 characters |
+| emi_type | TEXT | `bank_loan` or `merchant` |
+| lender | TEXT NULL | bank, merchant or finance company, up to 60 |
+| purchase_date | TEXT | ISO date |
+| price_paise | INTEGER | > 0 |
+| down_payment_paise | INTEGER | ≥ 0 and < price |
+| down_payment_transaction_id | INTEGER NULL UNIQUE | FK → transactions (the down payment expense) |
+| category_id | INTEGER | FK → categories (expense); used for the down payment, instalments, extra payments and settlement |
+| source_account_id | INTEGER | FK → accounts: the bank, cash or card every instalment is paid from (fixed) |
+| payment_method_id | INTEGER | FK → payment_methods; must fit the source |
+| emi_paise | INTEGER | the current EMI (> 0) |
+| tenure | INTEGER | 1–600; updated by a revised schedule |
+| first_due_date | TEXT | ISO date, on or after the purchase |
+| pay_day | INTEGER | 1–31; a shorter month uses its last day |
+| annual_rate_bps | INTEGER NULL | 0–10000, as given by the lender |
+| total_interest_paise, processing_fee_paise, other_charges_paise | INTEGER NULL | as given; information only |
+| status | TEXT | `active`, `completed`, `closed_early` |
+| closed_on | TEXT NULL | set exactly when closed early |
+| notes | TEXT NULL | up to 2000 |
+| reminders_on, reminders_paused, overdue_daily | INTEGER 0/1 | defaults 1, 0, 1 |
+| reminder_days | TEXT | e.g. `1,3`; from 1, 2, 3, 5, 7, 10 |
+| reminder_time | TEXT | `HH:MM`, default `09:00` |
+| created_at, updated_at | TEXT | |
+
+### loan_emi_instalments
+
+`id`; `plan_id` FK → loan_emi_plans ON DELETE CASCADE; `number`; `original_due_date` (never changes); `due_date` (a rescheduled date); `amount_paise` > 0; `status` `pending` · `paid` · `bounced` · `replaced` (by a revised schedule) · `cancelled` (closed early); `paid_on`, `transaction_id` UNIQUE FK → transactions, `reference`, `note`; timestamps. A paid instalment always has its transaction and date. One live instalment (pending, paid or bounced) per number per plan (partial unique index); replaced and cancelled ones stay as history. "Upcoming", "Due today" and "Overdue" are read from a pending instalment's date and are never stored.
+
+### loan_emi_events
+
+The activity timeline: `kind` `created` · `down_payment` · `paid` · `payment_undone` · `bounced` · `charge` · `rescheduled` · `prepayment` · `revised` · `edited` · `closed_early`; `event_date`; `amount_paise`; `transaction_id` UNIQUE FK → transactions (payments, charges, extra payments, settlement); `outstanding_delta_paise` (how the event changed what is still to pay); `details` JSON (reason, charge kind, old and new dates, revised terms); `created_at`. Every recorded transaction of a plan is found here, on the instalment or as the plan's down payment. The transaction screens refuse to change its amount, date or account, or delete it.
+
+### loan_emi_attachments
+
+`plan_id` FK ON DELETE CASCADE; `attachment_id` UNIQUE FK → attachments ON DELETE RESTRICT; `label` `invoice` · `agreement` · `bank_document` · `receipt` · `other`; `note`; `created_at`.
+
+Backups carry every new table (the backup dumps all tables), and attachment files stay sealed with the attachment key.
+
 ## Planned tables
 
 The tables listed in MASTER_REQUIREMENTS §17 not shown above are **Planned**. They are designed and documented here in the phase that builds them, starting with the ledger in Phase 3.

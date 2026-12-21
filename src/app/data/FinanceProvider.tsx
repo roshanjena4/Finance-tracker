@@ -9,6 +9,7 @@ import { CreditCardService } from '@/services/credit-card-service';
 import { ExportService } from '@/services/export-service';
 import { InvestmentService } from '@/services/investment-service';
 import { LendingService } from '@/services/lending-service';
+import { EmiService } from '@/services/emi-service';
 import { IpoService } from '@/services/ipo-service';
 import { LoanService } from '@/services/loan-service';
 import { NetWorthService } from '@/services/net-worth-service';
@@ -54,6 +55,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       backups: new BackupService(db, files),
       loans: new LoanService(db),
       lending: new LendingService(db, files),
+      emi: new EmiService(db, files),
     };
   }, [service]);
   const value = useMemo<FinanceContextValue>(

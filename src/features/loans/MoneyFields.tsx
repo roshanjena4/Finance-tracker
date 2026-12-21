@@ -4,7 +4,10 @@ import { methodFitsAccount } from '@/domain/transactions/types';
 import type { AccountWithBalance } from '@/services/account-service';
 import type { PaymentMethodRecord } from '@/services/payment-method-service';
 
-/** The bank or cash account money moves through, and how (shared by the loan forms). */
+/**
+ * The bank or cash account money moves through, and how (shared by the loan, lending and EMI
+ * forms). EMI plans may also be paid from a credit card (`includeCards`).
+ */
 export function MoneyFields({
   accounts,
   methods,
@@ -13,6 +16,7 @@ export function MoneyFields({
   accountLabel,
   onAccount,
   onMethod,
+  includeCards = false,
 }: {
   accounts: AccountWithBalance[];
   methods: PaymentMethodRecord[];
@@ -21,8 +25,9 @@ export function MoneyFields({
   accountLabel: string;
   onAccount: (id: number, defaultMethod: number | null) => void;
   onMethod: (id: number) => void;
+  includeCards?: boolean;
 }) {
-  const usable = accounts.filter((a) => a.isActive && a.kind !== 'credit_card');
+  const usable = accounts.filter((a) => a.isActive && (includeCards || a.kind !== 'credit_card'));
   const account = usable.find((a) => a.id === accountId);
   const methodOptions: PickerOption<number>[] = methods
     .filter((m) => m.isEnabled && (!account || methodFitsAccount(m.kind, account.kind)))

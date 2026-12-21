@@ -126,7 +126,8 @@
   --glass: oklch(99.5% 0.003 75 / 0.92);
   --glass-blur: 0px;
   --glass-hi: inset 0 1px 0 var(--color-rule);
-  --edge-lit: inset 0 1px 0 oklch(100% 0 0 / 0.3);
+  /* No inner highlight: on a pill it drew a sharp white curve along the top (owner, December 2026). */
+  --edge-lit: 0 0 0 0 transparent;
   --shadow-fab: 0 6px 16px -6px oklch(20% 0.03 274 / 0.35);
   --color-on-ink-hover: oklch(100% 0 0 / 0.08);
   /* Action text on the inverted snackbar (ink background). */

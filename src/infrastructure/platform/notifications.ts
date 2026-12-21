@@ -3,8 +3,10 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 export type NotificationPermission = 'granted' | 'denied' | 'prompt';
 
 export interface ScheduledNotification {
-  /** YYYY-MM-DD; shown at 9:00 local time on that day. */
+  /** YYYY-MM-DD; shown at `time` (9:00 when not given) local time on that day. */
   date: string;
+  /** "HH:MM" local time. */
+  time?: string;
   title: string;
   body: string;
   /** The app screen a tap opens. */
@@ -35,9 +37,12 @@ const HOUR = 9;
 /** Scheduled notifications use ids 1…999; immediate ones count up from 1000. */
 const SCHEDULED_MAX_ID = 999;
 
-export function notificationTime(date: string): Date {
+export function notificationTime(date: string, time?: string): Date {
   const [y, m, d] = date.split('-').map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, HOUR, 0, 0, 0);
+  const match = time ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time) : null;
+  const hour = match ? Number(match[1]) : HOUR;
+  const minute = match ? Number(match[2]) : 0;
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, hour, minute, 0, 0);
 }
 
 /** For the browser build and tests: records what would be shown. */
@@ -94,7 +99,7 @@ export class CapacitorNotifications implements NotificationPort {
     if ((await this.permission()) !== 'granted') return;
     const now = Date.now();
     const upcoming = list
-      .map((n) => ({ ...n, at: notificationTime(n.date) }))
+      .map((n) => ({ ...n, at: notificationTime(n.date, n.time) }))
       .filter((n) => n.at.getTime() > now)
       .slice(0, SCHEDULED_MAX_ID);
     if (upcoming.length === 0) return;

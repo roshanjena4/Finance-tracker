@@ -13,8 +13,8 @@ import { SkeletonRows } from '@/components/common/SkeletonRows';
 import { useSnackbar } from '@/components/common/snackbar-context';
 import { monthName, monthOf } from '@/domain/budgets/budget';
 import type { PendingView } from '@/services/recurring-service';
-import { formatINR } from '@/domain/money/money';
 import { formatDate, todayLocal } from '@/utils/dates';
+import { ConfirmPendingDialog } from './ConfirmPendingDialog';
 import { RECURRING_TYPE_LABEL } from './labels';
 
 const actionLink =
@@ -150,17 +150,17 @@ export function PendingScreen() {
           Skip all before {monthName(monthOf(todayLocal()))}
         </Button>
       ) : null}
+      <ConfirmPendingDialog
+        pending={asking?.kind === 'confirm' ? asking.p : null}
+        onClose={() => {
+          setAsking(null);
+        }}
+      />
       <ConfirmDialog
-        open={asking !== null}
-        title={
-          asking
-            ? asking.kind === 'confirm'
-              ? `Confirm ${asking.p.rule.name}?`
-              : `Skip ${asking.p.rule.name}?`
-            : ''
-        }
-        confirmLabel={asking?.kind === 'skip' ? 'Skip entry' : 'Confirm entry'}
-        destructive={asking?.kind === 'skip'}
+        open={asking?.kind === 'skip'}
+        title={asking ? `Skip ${asking.p.rule.name}?` : ''}
+        confirmLabel="Skip entry"
+        destructive
         busy={busyId !== null}
         onCancel={() => {
           setAsking(null);
@@ -173,9 +173,7 @@ export function PendingScreen() {
         }}
       >
         {asking
-          ? asking.kind === 'confirm'
-            ? `${formatINR(asking.p.rule.amount)} due ${formatDate(asking.p.dueDate)} will be recorded as it is and counted in your balances.`
-            : `The entry due ${formatDate(asking.p.dueDate)} will not be recorded. Your balances do not change.`
+          ? `The entry due ${formatDate(asking.p.dueDate)} will not be recorded. Your balances do not change.`
           : null}
       </ConfirmDialog>
       <ConfirmDialog

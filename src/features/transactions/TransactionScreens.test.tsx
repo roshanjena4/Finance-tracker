@@ -129,6 +129,27 @@ describe('transaction screens', () => {
     });
   });
 
+  it('leaves an untouched form without asking, even after it fills in the account itself', async () => {
+    const { f, service } = await setup();
+    await f.transactions.create({
+      type: 'expense',
+      date: '2026-12-05',
+      amount: 10_000,
+      accountId: f.ids.cash,
+      categoryId: f.ids.food,
+      paymentMethodId: f.ids.cashMethod,
+    });
+    const router = renderApp(service, '/transactions/new');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Paid from/ })).toHaveTextContent('Cash');
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/');
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('asks before leaving with unsaved changes; Cancel stays on the form', async () => {
     const { service } = await setup();
     const router = renderApp(service, '/transactions/new');

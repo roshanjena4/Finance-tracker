@@ -3,6 +3,7 @@ import {
   ChevronRight,
   CreditCard,
   PiggyBank,
+  CalendarClock,
   Repeat,
   SlidersHorizontal,
   type LucideIcon,
@@ -33,6 +34,7 @@ const KIND: Record<InboxKind, { icon: LucideIcon; tone: string; label: string }>
   recurring: { icon: Repeat, tone: '--color-accent-text', label: 'Recurring entry' },
   reminder: { icon: Bell, tone: '--color-investment', label: 'Reminder' },
   budget: { icon: PiggyBank, tone: '--color-error', label: 'Budget' },
+  emi: { icon: CalendarClock, tone: '--color-owed-text', label: 'EMI' },
 };
 
 function Glyph({ kind }: { kind: InboxKind }) {

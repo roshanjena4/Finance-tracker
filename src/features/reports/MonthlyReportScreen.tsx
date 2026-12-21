@@ -188,6 +188,11 @@ export function MonthlyReportScreen() {
                       <AmountText value={r.sheet.loansOwed} kind="owed" />
                     </Row>
                   ) : null}
+                  {r.sheet.emiOwed !== 0 ? (
+                    <Row label="EMI still to pay">
+                      <AmountText value={r.sheet.emiOwed} kind="owed" />
+                    </Row>
+                  ) : null}
                   <Row label="Total liabilities" strong>
                     <AmountText value={r.sheet.liabilities} />
                   </Row>

@@ -16,8 +16,11 @@ import type { NotificationPermission, NotificationPort } from '@/infrastructure/
 import type { FileStore } from '@/infrastructure/storage/file-store';
 import { formatINR } from '@/domain/money/money';
 import { formatDate } from '@/utils/dates';
+import { planEmiNotifications, type EmiNotificationPlan } from '@/domain/emi/notifications';
+import { parseReminderDays } from '@/domain/emi/schedule';
 import { BudgetService } from './budget-service';
 import { CreditCardService } from './credit-card-service';
+import { EmiService } from './emi-service';
 import { RecurringService } from './recurring-service';
 import { ReminderService } from './reminder-service';
 import { ReportService } from './report-service';
@@ -26,7 +29,7 @@ export type { NotificationPermission } from '@/infrastructure/platform/notificat
 
 const HORIZON_DAYS = 60;
 
-export type InboxKind = 'card-bill' | 'recurring' | 'reminder' | 'budget';
+export type InboxKind = 'card-bill' | 'recurring' | 'reminder' | 'budget' | 'emi';
 
 /**
  * One item on the in-app Notifications screen, in full (owner's decision, December 2026: titles,
@@ -56,6 +59,7 @@ export class NotificationService {
   private readonly reminders: ReminderService;
   private readonly reports: ReportService;
   private readonly recurring: RecurringService;
+  private readonly emi: EmiService;
 
   constructor(
     private readonly db: SqlDriver,
@@ -68,6 +72,7 @@ export class NotificationService {
     this.reminders = new ReminderService(db, now);
     this.reports = new ReportService(db, files, now);
     this.recurring = new RecurringService(db, files, now);
+    this.emi = new EmiService(db, files, now);
   }
 
   /**
@@ -121,6 +126,30 @@ export class NotificationService {
         urgent: daysLeft <= 0,
         to: `/settings/reminders/${String(r.id)}`,
       });
+    }
+
+    for (const v of await this.emi.plans(today)) {
+      if (v.plan.status !== 'active') continue;
+      const lead = Math.max(0, ...parseReminderDays(v.plan.reminders.days));
+      for (const i of v.schedule) {
+        if (i.status === 'paid') continue;
+        const daysLeft = dayjs(i.dueDate).diff(dayjs(today), 'day');
+        const late = i.state === 'overdue' || (i.state === 'bounced' && daysLeft < 0);
+        if (!late && daysLeft > lead) continue;
+        items.push({
+          key: `emi-${String(i.id)}`,
+          kind: 'emi',
+          title: late
+            ? `${v.plan.name} EMI ${i.state === 'bounced' ? 'bounced and still unpaid' : 'is overdue'}`
+            : daysLeft === 0
+              ? `${v.plan.name} EMI due today`
+              : `${v.plan.name} EMI due ${formatDate(i.dueDate)}`,
+          body: `${formatINR(i.amount)}, instalment ${String(i.number)} of ${String(v.plan.tenure)}, from ${v.sourceName}`,
+          date: i.dueDate,
+          urgent: late || daysLeft <= 0,
+          to: `/emi/${String(v.plan.id)}`,
+        });
+      }
     }
 
     const overview = await this.budgets.overview(monthOf(today));
@@ -197,17 +226,77 @@ export class NotificationService {
     return items;
   }
 
+  /** EMI plans whose reminders are on and not paused, with what is unpaid. */
+  private async emiPlans(today: string): Promise<EmiNotificationPlan[]> {
+    const out: EmiNotificationPlan[] = [];
+    for (const v of await this.emi.plans(today)) {
+      const r = v.plan.reminders;
+      if (v.plan.status !== 'active' || !r.on || r.paused) continue;
+      out.push({
+        planId: v.plan.id,
+        name: v.plan.name,
+        sourceName: v.sourceName,
+        sourceKind: v.sourceKind,
+        reminderDays: parseReminderDays(r.days),
+        time: r.time,
+        overdueDaily: r.overdueDaily,
+        available: await this.emi.availableFor(v.plan.sourceAccountId, today),
+        tenure: v.plan.tenure,
+        unpaid: v.schedule
+          .filter((i) => i.status !== 'paid')
+          .map((i) => ({
+            id: i.id,
+            number: i.number,
+            dueDate: i.dueDate,
+            amount: i.amount,
+            bounced: i.status === 'bounced',
+          })),
+      });
+    }
+    return out;
+  }
+
   /** What would be scheduled now. */
   async plan(today: string): Promise<PlannedNotification[]> {
     const preferences = await this.reminders.preferences();
     if (!preferences.enabled) return [];
     const reminders = (await this.reminders.list()).filter((r) => r.isEnabled && r.completedAt === null);
+    const emi = preferences.emi
+      ? planEmiNotifications({
+          today,
+          horizonDays: HORIZON_DAYS,
+          plans: await this.emiPlans(today),
+          formatAmount: (paise) => formatINR(paise),
+          formatDay: formatDate,
+        })
+      : [];
+    return [
+      ...this.general(
+        today,
+        preferences,
+        reminders,
+        await this.cardBills(today),
+        await this.recurringItems(today),
+      ),
+      ...emi,
+    ].sort((a, b) =>
+      a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time ?? '09:00') < (b.time ?? '09:00') ? -1 : 1,
+    );
+  }
+
+  private general(
+    today: string,
+    preferences: Awaited<ReturnType<ReminderService['preferences']>>,
+    reminders: Awaited<ReturnType<ReminderService['list']>>,
+    cardBills: CardBillInput[],
+    recurring: RecurringInput[],
+  ): PlannedNotification[] {
     return planNotifications({
       today,
       horizonDays: HORIZON_DAYS,
       preferences,
-      cardBills: preferences.cardDue ? await this.cardBills(today) : [],
-      recurring: preferences.recurring ? await this.recurringItems(today) : [],
+      cardBills: preferences.cardDue ? cardBills : [],
+      recurring: preferences.recurring ? recurring : [],
       reminders,
       formatAmount: (paise) => formatINR(paise),
       formatDay: formatDate,
@@ -217,6 +306,20 @@ export class NotificationService {
   /** Replaces the device's scheduled notifications with the current plan. */
   async sync(today: string): Promise<void> {
     await this.port.replaceScheduled(await this.plan(today));
+  }
+
+  /** Tells the person at once that an EMI instalment bounced (it stays unpaid until confirmed). */
+  async emiBounced(planId: number, instalmentId: number): Promise<void> {
+    const preferences = await this.reminders.preferences();
+    if (!preferences.enabled || !preferences.emi) return;
+    const v = await this.emi.plan(planId);
+    const i = v.instalments.find((x) => x.id === instalmentId);
+    if (!i || !v.plan.reminders.on) return;
+    await this.port.showNow({
+      title: `${v.plan.name} EMI bounced`,
+      body: `${formatINR(i.amount)}, instalment ${String(i.number)} of ${String(v.plan.tenure)}, is still unpaid. Pay it and confirm it in the app.`,
+      to: `/emi/${String(planId)}`,
+    });
   }
 
   /**

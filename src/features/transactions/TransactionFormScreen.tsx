@@ -428,7 +428,7 @@ function TransactionForm({
     const fallback = reference.methods.find(
       (m) => m.isEnabled && methodFitsAccount(m.kind, selectedAccount.kind),
     );
-    if (fallback) setValue('paymentMethodId', fallback.id, { shouldDirty: true });
+    if (fallback) setValue('paymentMethodId', fallback.id, { shouldDirty: false });
     // methodById is derived from reference.methods
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAccount, paymentMethodId, reference.methods, setValue]);

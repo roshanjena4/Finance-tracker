@@ -33,6 +33,8 @@ import { WealthScreen } from '@/features/wealth/WealthScreen';
 import { BorrowerScreen } from '@/features/lending/BorrowerScreen';
 import { LendFormScreen } from '@/features/lending/LendFormScreen';
 import { LentLoanScreen } from '@/features/lending/LentLoanScreen';
+import { EmiDetailScreen } from '@/features/emi/EmiDetailScreen';
+import { EmiFormScreen } from '@/features/emi/EmiFormScreen';
 import { ReportsScreen } from '@/features/reports/ReportsScreen';
 import { AboutScreen } from '@/features/settings/AboutScreen';
 import { BackupScreen } from '@/features/settings/BackupScreen';
@@ -74,6 +76,8 @@ export const routes: RouteObject[] = [
       { path: 'lent/new', element: <LendFormScreen />, handle: meta('Lend money', true) },
       { path: 'lent/people/:id', element: <BorrowerScreen />, handle: meta('Person', true) },
       { path: 'lent/:id', element: <LentLoanScreen />, handle: meta('Loan given', true) },
+      { path: 'emi/new', element: <EmiFormScreen />, handle: meta('Add EMI', true) },
+      { path: 'emi/:id', element: <EmiDetailScreen />, handle: meta('EMI plan', true) },
       { path: 'cards/:id', element: <CardDetailScreen />, handle: meta('Credit card', true) },
       {
         path: 'cards/:id/statements/:statementId',

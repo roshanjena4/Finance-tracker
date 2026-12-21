@@ -153,11 +153,12 @@
 }
 
 @layer utilities {
-  /* Skiper UI skiper63 squircle (components/ui/skiper/SquircleFilter.tsx): continuous-curve corners on
-     cards, buttons and inputs. A filter makes its element the containing block for fixed children,
-     so floating buttons and bars render in <body> and sheets in the top layer. */
+  /* Continuous-curve (squircle) corners on cards, buttons and inputs, drawn by CSS where the WebView
+     supports corner-shape and plain rounded corners elsewhere. This replaces the skiper63 SVG blur
+     filter, which left a faint seam along rounded edges in dark mode and shifted card colours
+     (owner, December 2026). */
   .squircle {
-    filter: url(#SkiperSquiCircleFilterLayout);
+    corner-shape: squircle;
   }
   .num {
     font-variant-numeric: tabular-nums;

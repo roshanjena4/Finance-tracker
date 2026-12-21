@@ -22,6 +22,7 @@ import {
   CategoryRepository,
   type CategoryRecord,
 } from '@/infrastructure/database/repositories/category-repository';
+import { EmiRepository } from '@/infrastructure/database/repositories/emi-repository';
 import { LedgerRepository } from '@/infrastructure/database/repositories/ledger-repository';
 import { PaymentMethodRepository } from '@/infrastructure/database/repositories/payment-method-repository';
 import { RecurringRepository } from '@/infrastructure/database/repositories/recurring-repository';
@@ -52,6 +53,11 @@ export interface BalanceSheet {
   cardsOwed: number;
   /** Money borrowed and not yet repaid (MASTER_REQUIREMENTS §16 loans payable). */
   loansOwed: number;
+  /**
+   * Still to pay on bank-loan and merchant EMI plans. Their spending is recorded as it is paid, so
+   * this is tracked by the plans rather than the ledger (§4i). Card EMI is in the card's balance.
+   */
+  emiOwed: number;
   otherLiabilities: number;
   liabilities: number;
   netWorth: number;
@@ -331,7 +337,8 @@ export class ReportService {
     for (const h of holdings) byType.set(h.investment.type, (byType.get(h.investment.type) ?? 0) + h.value);
     const investmentsTotal = holdings.reduce((sum, h) => sum + h.value, 0);
     const assets = bank + cash + investmentsTotal + receivables + otherAssets;
-    const liabilities = cardsOwed + loansOwed + otherLiabilities;
+    const emiOwed = await new EmiRepository(this.db).outstandingAsOf(asOf);
+    const liabilities = cardsOwed + loansOwed + emiOwed + otherLiabilities;
     return {
       asOf,
       bank,
@@ -343,6 +350,7 @@ export class ReportService {
       assets,
       cardsOwed,
       loansOwed,
+      emiOwed,
       otherLiabilities,
       liabilities,
       netWorth: assets - liabilities,
@@ -683,6 +691,7 @@ export class ReportService {
       map([
         ['cards', { label: 'Credit cards', amount: r.sheet.cardsOwed }],
         ['loans', { label: 'Loans you owe', amount: r.sheet.loansOwed }],
+        ['emi', { label: 'EMI still to pay', amount: r.sheet.emiOwed }],
         ['other', { label: 'Other liabilities', amount: r.sheet.otherLiabilities }],
         ['total', { label: 'Total liabilities', amount: r.sheet.liabilities }],
       ]);
@@ -760,6 +769,7 @@ export class ReportService {
       liabilities: ordered(compareFigures(liabilitiesOf(ra), liabilitiesOf(rb)), [
         'cards',
         'loans',
+        'emi',
         'other',
         'total',
       ]),
