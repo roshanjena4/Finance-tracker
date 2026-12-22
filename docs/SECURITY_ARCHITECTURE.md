@@ -20,7 +20,7 @@ Decisions made by the product owner on 14 December 2026:
 | Someone copies the app's files off the phone (backup, USB, forensic image without the Keystore) | The database is SQLCipher AES-256. Its key is held under a hardware-backed Android Keystore key that cannot be exported. Attachments are AES-256-GCM. Android Auto Backup and device transfer are disabled. |
 | Someone picks up the unlocked phone | 6-digit PIN, auto-lock after 30 s in the background, lock on close. (The manual Lock button was removed at the owner's request, December 2026.) |
 | Someone guesses the PIN | Lockout waits that survive restarts and resist the clock being moved backwards. The verifier is slow (PBKDF2, 600,000 iterations) and lives inside the encrypted database. |
-| Someone looks over a shoulder or at recent apps | FLAG_SECURE on the whole window (no screenshots, recordings or recent-apps preview), and a privacy cover while backgrounded. **Testing phase:** debug (debuggable) builds leave FLAG_SECURE off so screens can be captured for bug reports; a release build is never debuggable, so it always has FLAG_SECURE (`MainActivity.java`) |
+| Someone looks over a shoulder or at recent apps | FLAG_SECURE on the whole window (no screenshots, recordings or recent-apps preview), and a privacy cover while backgrounded. Set in every build, debug and release (`MainActivity.java`); the testing-phase exception for debug builds was removed in December 2026 |
 | A malicious page or script inside the app | Production CSP: own files only; the one inline script is allowed by its SHA-256 hash. No INTERNET permission in release builds. |
 | Owner forgets the PIN, or the phone loses its Keystore key | A recovery key (160 bits) that the owner writes down. It is never stored on the phone. |
 
@@ -124,7 +124,7 @@ Each item has to be confirmed on a real Android phone (Android 7 or later; ideal
 1. The SQLCipher database is created encrypted, and `isDatabaseEncrypted` returns true. Copy the file off a debug build and confirm it is unreadable without the key.
 2. The key survives app restarts, and `checkEncryptionSecret` behaves as described in section 3.
 3. Interrupted-setup recovery works with the real plugin (`db.delete()` and `clearEncryptionSecret`).
-4. FLAG_SECURE blanks screenshots and the recent-apps preview. Check this on the **release** build: debug builds deliberately allow screenshots during testing.
+4. FLAG_SECURE blanks screenshots, screen recordings and the recent-apps preview, in debug and release builds alike.
 5. Auto-lock after 30 s in the background; the privacy cover appears immediately; swiping the app away locks it.
 6. The Android back button closes sheets and dialogs first and exits from Home.
 7. Safe areas look right with edge-to-edge layout on Android 15 and later.
